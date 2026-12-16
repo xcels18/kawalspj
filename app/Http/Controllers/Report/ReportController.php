@@ -9,6 +9,8 @@ use App\Models\Sp2d;
 use App\Models\Sp2dBudgetCode;
 use App\Models\Spj;
 use App\Models\SpjFinding;
+use App\Models\User;
+use App\Services\SpjProgressService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Maatwebsite\Excel\Facades\Excel;
@@ -18,7 +20,7 @@ class ReportController extends Controller
 {
     /**
      * Scoping wilayah kerja laporan:
-     * - admin & inspektur: null (tidak dibatasi, dapat melihat seluruh OPD)
+     * - admin, inspektur & sekretaris: null (tidak dibatasi, dapat melihat seluruh OPD)
      * - irban: array id OPD yang menjadi wilayah kerjanya (auditor_opd_assignments)
      * - user OPD lainnya (opd_admin/kepala_opd): array berisi OPD miliknya sendiri
      */
@@ -26,7 +28,7 @@ class ReportController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->hasRole('admin') || $user->hasRole('inspektur')) {
+        if ($user->canViewAllOpds()) {
             return null;
         }
 
@@ -62,63 +64,40 @@ class ReportController extends Controller
         $bulan = $triwulan ? null : ($request->input('bulan') ?: null);
 
         // Tetap dihitung untuk kebutuhan cetak PDF/Excel (lihat exportLaporanRingkasan).
-        $monthlyMatrix = $this->buildMonthlyMatrix($opds, $tahun);
+        $progressService = app(SpjProgressService::class);
+        $opdIds = $opds->pluck('id')->all();
 
-        $opdReports = $opds->map(function ($opd) use ($tahun, $bulan, $triwulan) {
-            $sp2dQuery = Sp2d::where('opd_id', $opd->id);
+        $monthlyMatrix = $progressService->buildMonthlyMatrix($opdIds, $tahun);
+        $statsByOpd = $progressService->aggregateByOpd($opdIds, $tahun, $bulan, $triwulan, true);
 
-            if ($tahun) {
-                $sp2dQuery->whereYear('tanggal', $tahun);
-            }
+        $opdReports = $opds->map(function ($opd) use ($statsByOpd, $progressService) {
+            $s = $statsByOpd[$opd->id] ?? $progressService->emptyOpdStats();
 
-            if ($bulan) {
-                $sp2dQuery->whereMonth('tanggal', $bulan);
-            }
-
-            if ($triwulan) {
-                $sp2dQuery->where('triwulan', $triwulan);
-            }
-
-            $sp2dIds = $sp2dQuery->pluck('id')->all();
-
-            $totalSp2d = count($sp2dIds);
-            $totalAnggaran = $sp2dIds ? Sp2d::whereIn('id', $sp2dIds)->sum('jumlah_total') : 0;
-
-            [$totalAkun, $lengkap, $tidakLengkap, $belumAdaBukti, $belumDinilai] = $this->hitungStatusAkunBelanja($sp2dIds);
-
-            // Nilai anggaran (Rupiah) per status kelengkapan bukti, dipakai pada
-            // tabel ringkasan "Per Bulan" agar mudah dipahami untuk pengambilan
-            // keputusan (bukan sekadar jumlah akun, tapi besaran nilainya).
-            $anggaranStatus = $this->hitungAnggaranPerStatus($sp2dIds);
-
-            $totalSpj = $sp2dIds ? Spj::whereIn('sp2d_id', $sp2dIds)->count() : 0;
-            $spjReviewed = $sp2dIds ? Spj::whereIn('sp2d_id', $sp2dIds)->where('status', 'reviewed')->count() : 0;
-            $spjProses = $sp2dIds ? Spj::whereIn('sp2d_id', $sp2dIds)->whereIn('status', ['submitted', 'in_review'])->count() : 0;
-            $sp2dBelumUpload = max($totalSp2d - $totalSpj, 0);
-
+            $totalAkun = $s['total_akun'];
+            $lengkap = $s['akun_lengkap'];
             $persentaseLengkap = $totalAkun > 0 ? round(($lengkap / $totalAkun) * 100, 1) : 0;
-            $persentaseLengkapAnggaran = $anggaranStatus['total'] > 0
-                ? round(($anggaranStatus['lengkap'] / $anggaranStatus['total']) * 100, 1)
+            $persentaseLengkapAnggaran = $s['total_akun_anggaran'] > 0
+                ? round(($s['anggaran_lengkap'] / $s['total_akun_anggaran']) * 100, 1)
                 : 0;
 
             return (object) [
                 'opd' => $opd,
-                'total_sp2d' => $totalSp2d,
-                'total_anggaran' => $totalAnggaran,
-                'sp2d_belum_upload' => $sp2dBelumUpload,
-                'spj_proses' => $spjProses,
-                'spj_reviewed' => $spjReviewed,
+                'total_sp2d' => $s['total_sp2d'],
+                'total_anggaran' => $s['total_anggaran'],
+                'sp2d_belum_upload' => $s['sp2d_belum_upload'],
+                'spj_proses' => $s['spj_proses'],
+                'spj_reviewed' => $s['spj_reviewed'],
                 'total_akun' => $totalAkun,
                 'akun_lengkap' => $lengkap,
-                'akun_tidak_lengkap' => $tidakLengkap,
-                'akun_belum_dinilai' => $belumDinilai,
-                'akun_belum_ada_bukti' => $belumAdaBukti,
+                'akun_tidak_lengkap' => $s['akun_tidak_lengkap'],
+                'akun_belum_dinilai' => $s['akun_belum_dinilai'],
+                'akun_belum_ada_bukti' => $s['akun_belum_ada_bukti'],
                 'persentase_lengkap' => $persentaseLengkap,
-                'anggaran_lengkap' => $anggaranStatus['lengkap'],
-                'anggaran_tidak_lengkap' => $anggaranStatus['tidak_lengkap'],
-                'anggaran_belum_dibelanjakan' => $anggaranStatus['belum_dibelanjakan'],
-                'anggaran_belum_ada_bukti' => $anggaranStatus['belum_ada_bukti'],
-                'total_akun_anggaran' => $anggaranStatus['total'],
+                'anggaran_lengkap' => $s['anggaran_lengkap'],
+                'anggaran_tidak_lengkap' => $s['anggaran_tidak_lengkap'],
+                'anggaran_belum_dibelanjakan' => $s['anggaran_belum_dibelanjakan'],
+                'anggaran_belum_ada_bukti' => $s['anggaran_belum_ada_bukti'],
+                'total_akun_anggaran' => $s['total_akun_anggaran'],
                 'persentase_lengkap_anggaran' => $persentaseLengkapAnggaran,
             ];
         });
@@ -145,11 +124,7 @@ class ReportController extends Controller
             'total_akun_anggaran' => $opdReports->sum('total_akun_anggaran'),
         ];
 
-        $availableYears = Sp2d::pluck('tanggal')
-            ->map(fn ($tanggal) => $tanggal->format('Y'))
-            ->unique()
-            ->sortDesc()
-            ->values();
+        $availableYears = app(SpjProgressService::class)->availableYears();
 
         if ($request->filled('export')) {
             return $this->exportLaporanRingkasan($request, $view, $opdReports, $summary, $monthlyMatrix, $tahun, $bulan, $triwulan);
@@ -587,11 +562,17 @@ class ReportController extends Controller
         }
 
         if ($request->filled('tahun')) {
-            $sp2dQuery->whereYear('tanggal', $request->input('tahun'));
+            $sp2dQuery->where('tahun', (int) $request->input('tahun'));
         }
 
         if ($request->filled('bulan')) {
-            $sp2dQuery->whereMonth('tanggal', $request->input('bulan'));
+            if ($request->filled('tahun')) {
+                $start = sprintf('%04d-%02d-01', (int) $request->input('tahun'), (int) $request->input('bulan'));
+                $end = date('Y-m-t', strtotime($start));
+                $sp2dQuery->whereBetween('tanggal', [$start, $end]);
+            } else {
+                $sp2dQuery->whereMonth('tanggal', $request->input('bulan'));
+            }
         }
 
         if ($request->filled('triwulan')) {
@@ -611,7 +592,8 @@ class ReportController extends Controller
             'belum_dibelanjakan' => 0, 'belum_dibelanjakan_jumlah' => 0,
         ];
 
-        foreach ((clone $sp2dQuery)->get() as $sp2dItem) {
+        $allSp2ds = (clone $sp2dQuery)->orderBy('tanggal', 'desc')->get();
+        foreach ($allSp2ds as $sp2dItem) {
             $spjItem = $sp2dItem->spj->first();
             [
                 $lengkap, $tidakLengkap, $belumAdaBukti, $belumDinilai, $belumDibelanjakan,
@@ -639,7 +621,7 @@ class ReportController extends Controller
         // satu tabel kecil di dalam modal) dan tanpa daftar tahun tersedia
         // (tidak relevan untuk tampilan ringkas).
         if ($request->boolean('modal')) {
-            $sp2dList = (clone $sp2dQuery)->orderBy('tanggal', 'desc')->get();
+            $sp2dList = $allSp2ds;
 
             $modalRows = $sp2dList->map(function ($sp2d) {
                 $spj = $sp2d->spj->first();
@@ -692,11 +674,7 @@ class ReportController extends Controller
             ];
         });
 
-        $availableYears = Sp2d::where('opd_id', $opd->id)->pluck('tanggal')
-            ->map(fn ($tanggal) => $tanggal->format('Y'))
-            ->unique()
-            ->sortDesc()
-            ->values();
+        $availableYears = app(SpjProgressService::class)->availableYears($opd->id);
 
         return view('reports.sp2d-list', [
             'opd' => $opd,
@@ -880,11 +858,14 @@ class ReportController extends Controller
         $opd = Opd::findOrFail($opdId);
 
         $sp2dQuery = Sp2d::where('opd_id', $opdId)
-            ->whereMonth('tanggal', $bulan)
             ->with(['budgetCodes', 'spj.documents', 'spj.findings']);
 
         if ($tahun) {
-            $sp2dQuery->whereYear('tanggal', $tahun);
+            $start = sprintf('%04d-%02d-01', (int) $tahun, $bulan);
+            $end = date('Y-m-t', strtotime($start));
+            $sp2dQuery->whereBetween('tanggal', [$start, $end]);
+        } else {
+            $sp2dQuery->whereMonth('tanggal', $bulan);
         }
 
         $groups = $sp2dQuery->orderBy('tanggal')->get()
@@ -1065,28 +1046,24 @@ class ReportController extends Controller
         $opdQuery = $assignedOpdIds === null ? Opd::query() : Opd::whereIn('id', $assignedOpdIds ?: [0]);
         $opds = $opdQuery->orderBy('nama_opd')->get();
 
-        $availableYears = Sp2d::pluck('tanggal')
-            ->map(fn ($tanggal) => $tanggal->format('Y'))
-            ->unique()
-            ->sortDesc()
-            ->values();
+        $request->validate([
+            'opd_id' => 'nullable|integer|min:1',
+            'tahun' => 'nullable|digits:4',
+            'triwulan' => 'nullable|in:all,1,2,3,4',
+            'export' => 'nullable|in:pdf,excel',
+        ]);
+        $tahun = $request->input('tahun') ?: null;
+        $triwulan = (string) ($request->input('triwulan') ?: 'all');
+        $selectedOpd = $opds->firstWhere('id', $request->integer('opd_id'));
+        abort_if($request->filled('opd_id') && !$selectedOpd, 403);
 
-        $opdId = $request->input('opd_id');
-        $tahun = $request->input('tahun');
-        $triwulan = (string) $request->input('triwulan', 'all');
-
-        $selectedOpd = null;
-        $groups = [];
-
-        if ($opdId && ($assignedOpdIds === null || in_array((int) $opdId, $assignedOpdIds, true))) {
-            $selectedOpd = $opds->firstWhere('id', (int) $opdId) ?? Opd::find($opdId);
-
-            if ($selectedOpd) {
-                $groups = $this->buildLaporanReviuGroups((int) $opdId, $tahun, $triwulan);
-            }
-        }
-
-        $totalAkun = collect($groups)->sum(fn ($g) => count($g->items));
+        $groups = $selectedOpd
+            ? $this->buildLaporanReviuGroups($selectedOpd->id, $tahun, $triwulan)
+            : [];
+        $items = collect($groups)->flatMap(fn ($group) => $group->items);
+        $totalAkun = $items->where('is_account', true)->count();
+        $period = ($tahun ?: 'semua-tahun') . '-' . ($triwulan === 'all' ? 'semua-triwulan' : 'tw-' . $triwulan);
+        $filename = 'laporan-reviu-' . \Illuminate\Support\Str::slug($selectedOpd?->nama_opd ?? '') . '-' . $period . '-' . date('Ymd');
 
         $meta = [
             'opd' => $selectedOpd,
@@ -1095,27 +1072,45 @@ class ReportController extends Controller
             'triwulan_label' => $triwulan === 'all' ? 'Seluruh Triwulan' : 'Triwulan ' . $triwulan,
             'dicetak_oleh' => auth()->user()->name,
             'total_akun' => $totalAkun,
+            'total_sp2d' => count($groups),
+            'nilai_sp2d' => collect($groups)->sum('nilai_sp2d'),
+            'nilai_akun' => $items->sum('nilai_akun'),
+            'statuses' => $items->where('is_account', true)->countBy('status'),
+            'colors' => [
+                'Lengkap' => ['#ecfdf5', '#047857'],
+                'Perlu Perbaikan' => ['#fff8d6', '#916600'],
+                'Belum Dinilai' => ['#f1f5f9', '#566170'],
+                'Belum Ada Bukti' => ['#fff1f2', '#bd2026'],
+                'Belum Dibelanjakan' => ['#eff6ff', '#28558a'],
+            ],
         ];
 
         if ($selectedOpd && $groups && $request->input('export') === 'pdf') {
             $pdf = Pdf::loadView('reports.cetak-pdf', ['groups' => $groups, 'meta' => $meta, 'logo' => $this->logoBase64()])
                 ->setPaper('a4', 'landscape');
             // Buka dulu di tab baru (preview) alih-alih langsung memaksa download.
-            return $pdf->stream('laporan-reviu-' . \Illuminate\Support\Str::slug($selectedOpd->nama_opd) . '-' . date('Ymd') . '.pdf');
+            return $pdf->stream($filename . '.pdf');
         }
 
         if ($selectedOpd && $groups && $request->input('export') === 'excel') {
             return Excel::download(
                 new \App\Exports\LaporanReviuExport($groups, $meta),
-                'laporan-reviu-' . \Illuminate\Support\Str::slug($selectedOpd->nama_opd) . '-' . date('Ymd') . '.xlsx'
+                $filename . '.xlsx'
             );
         }
 
+        $perPage = 20;
+        $page = min(max(1, $request->integer('page', 1)), max(1, (int) ceil(count($groups) / $perPage)));
+        $preview = new \Illuminate\Pagination\LengthAwarePaginator(
+            array_slice($groups, ($page - 1) * $perPage, $perPage), count($groups), $perPage, $page,
+            ['path' => route('reports.cetak'), 'query' => $request->only('opd_id', 'tahun', 'triwulan'), 'fragment' => 'preview']
+        );
+
         return view('reports.cetak', [
             'opds' => $opds,
-            'availableYears' => $availableYears,
+            'availableYears' => app(SpjProgressService::class)->availableYears(),
             'selectedOpd' => $selectedOpd,
-            'groups' => $groups,
+            'groups' => $preview,
             'meta' => $meta,
         ]);
     }
@@ -1130,14 +1125,14 @@ class ReportController extends Controller
         $sp2dQuery = Sp2d::where('opd_id', $opdId)->with(['budgetCodes', 'spj.documents', 'spj.findings']);
 
         if ($tahun) {
-            $sp2dQuery->whereYear('tanggal', $tahun);
+            $sp2dQuery->where('tahun', (int) $tahun);
         }
 
         if ($triwulan !== 'all') {
             $sp2dQuery->where('triwulan', (int) $triwulan);
         }
 
-        $sp2ds = $sp2dQuery->orderBy('tanggal')->get();
+        $sp2ds = $sp2dQuery->orderBy('tanggal')->orderBy('id')->lazy(200);
 
         $groups = [];
         $no = 1;
@@ -1170,15 +1165,13 @@ class ReportController extends Controller
                 } elseif ($statusBukti === 'lengkap') {
                     $status = 'Lengkap';
                 } elseif ($statusBukti === 'tidak_lengkap') {
-                    $status = 'Tidak Lengkap';
+                    $status = 'Perlu Perbaikan';
                 } else {
-                    // Bukti sudah ada tapi reviewer belum memberi status pasti
-                    // -> dianggap belum ada bukti yang terkonfirmasi lengkap,
-                    // konsisten dengan 4 status yang sama di halaman Upload SPJ.
-                    $status = 'Belum Ada Bukti';
+                    $status = 'Belum Dinilai';
                 }
 
                 $items[] = (object) [
+                    'is_account' => true,
                     'akun_belanja' => trim($code->kode_belanja . ' - ' . $code->uraian),
                     'nilai_akun' => $code->jumlah,
                     'status' => $status,
@@ -1204,12 +1197,13 @@ class ReportController extends Controller
                 } elseif ($statusBuktiGabungan === 'lengkap') {
                     $statusGabungan = 'Lengkap';
                 } elseif ($statusBuktiGabungan === 'tidak_lengkap') {
-                    $statusGabungan = 'Tidak Lengkap';
+                    $statusGabungan = 'Perlu Perbaikan';
                 } else {
-                    $statusGabungan = 'Belum Ada Bukti';
+                    $statusGabungan = 'Belum Dinilai';
                 }
 
                 $items[] = (object) [
+                    'is_account' => false,
                     'akun_belanja' => '(Tidak ada rincian akun belanja)',
                     'nilai_akun' => 0,
                     'status' => $statusGabungan,
@@ -1227,6 +1221,414 @@ class ReportController extends Controller
         }
 
         return $groups;
+    }
+
+    /**
+     * Halaman & Cetak Rekap Capaian Kelengkapan Bukti per OPD
+     * (serupa dengan halaman utama Upload SPJ, mendukung pengurutan
+     * capaian tertinggi ke terendah maupun sebaliknya).
+     */
+    public function rekapCapaian(Request $request)
+    {
+        $user = auth()->user();
+        $isAdminInspektorat = $user->canViewAllOpds();
+        $isIrban = $user->isIrbanLike();
+        $showIrbanFilter = $user->hasRole('admin');
+        $irbanUsers = $showIrbanFilter ? User::role('irban')->orderBy('jabatan')->orderBy('name')->get(['id', 'name', 'jabatan']) : collect();
+
+        $selectedIrbanName = null;
+        if ($showIrbanFilter && $request->filled('irban_id')) {
+            $request->validate(['irban_id' => 'integer']);
+            $selectedIrban = $irbanUsers->firstWhere('id', (int) $request->input('irban_id'));
+            abort_unless($selectedIrban !== null, 422, 'Irban tidak valid.');
+            $selectedIrbanName = $selectedIrban->jabatan ?: $selectedIrban->name;
+        }
+
+        if ($isAdminInspektorat) {
+            $opdQuery = Opd::query();
+        } elseif ($isIrban) {
+            $assignedOpdIds = AuditorOpdAssignment::where('user_id', $user->irbanScopeUserId())->pluck('opd_id')->toArray();
+            $opdQuery = Opd::whereIn('id', $assignedOpdIds ?: [0]);
+        } else {
+            $opdQuery = Opd::whereIn('id', $user->opd_id ? [$user->opd_id] : [0]);
+        }
+
+        if ($isAdminInspektorat || $isIrban) {
+            $opdQuery->includedInProgress();
+        }
+
+        if ($showIrbanFilter && $request->filled('irban_id')) {
+            $opdQuery->whereIn('id', AuditorOpdAssignment::where('user_id', $request->input('irban_id'))->select('opd_id'));
+        }
+
+        if ($request->filled('search')) {
+            $opdQuery->where('nama_opd', 'like', '%' . $request->input('search') . '%');
+        }
+
+        $opds = $opdQuery->orderBy('nama_opd')->get();
+        $opdIds = $opds->pluck('id')->all();
+
+        $progressService = app(SpjProgressService::class);
+        $statsByOpd = $progressService->aggregateByOpd($opdIds);
+
+        $opdSummaries = $opds->map(function ($opd) use ($statsByOpd, $progressService) {
+            $s = $statsByOpd[$opd->id] ?? $progressService->emptyOpdStats();
+            $persentase = $s['total_akun'] > 0
+                ? round(($s['akun_dengan_bukti'] / $s['total_akun']) * 100, 1)
+                : 0;
+
+            return (object) [
+                'opd' => $opd,
+                'total_sp2d' => $s['total_sp2d'],
+                'total_anggaran' => $s['total_anggaran'],
+                'total_akun' => $s['total_akun'],
+                'akun_dengan_bukti' => $s['akun_dengan_bukti'],
+                'akun_lengkap' => $s['akun_lengkap'],
+                'akun_perlu_perbaikan' => $s['akun_tidak_lengkap'],
+                'akun_belum_dinilai' => $s['akun_belum_dinilai'],
+                'akun_tidak_ada_bukti' => $s['akun_belum_ada_bukti'],
+                'anggaran_lengkap' => $s['anggaran_lengkap'] + $s['anggaran_belum_dibelanjakan'],
+                'anggaran_perlu_perbaikan' => $s['anggaran_perlu_perbaikan'],
+                'anggaran_belum_dinilai' => $s['anggaran_belum_dinilai'],
+                'anggaran_tidak_ada_bukti' => $s['anggaran_belum_ada_bukti'],
+                'persentase' => $persentase,
+            ];
+        });
+
+        $export = $request->input('export');
+        $byBudget = in_array($export, ['pdf', 'excel'], true) && $request->input('basis') === 'anggaran';
+        if ($byBudget) {
+            foreach ($opdSummaries as $row) {
+                $this->calculateBudgetCoverage($row);
+            }
+        }
+
+        $sortDirection = $request->input('sort_kelengkapan', 'desc');
+        if (!in_array($sortDirection, ['asc', 'desc', 'nama'], true)) {
+            $sortDirection = 'desc';
+        }
+
+        if ($sortDirection === 'desc' || $sortDirection === 'asc') {
+            $opdSummaries = $opdSummaries
+                ->sortBy('persentase', SORT_NUMERIC, $sortDirection === 'desc')
+                ->values();
+        }
+
+        $totalAnggaranSemua = $opdSummaries->sum('total_anggaran');
+        $totalSp2dSemua = $opdSummaries->sum('total_sp2d');
+        $totalAkunSemua = $opdSummaries->sum('total_akun');
+        $totalAkunDenganBuktiSemua = $opdSummaries->sum('akun_dengan_bukti');
+        $totalAkunLengkapSemua = $opdSummaries->sum('akun_lengkap');
+        $totalAkunPerluPerbaikanSemua = $opdSummaries->sum('akun_perlu_perbaikan');
+        $totalAkunBelumDinilaiSemua = $opdSummaries->sum('akun_belum_dinilai');
+        $totalAkunTidakAdaBuktiSemua = $opdSummaries->sum('akun_tidak_ada_bukti');
+        $rataPersentase = $opdSummaries->count() > 0 ? round($opdSummaries->avg('persentase'), 1) : 0;
+        $capaianAktual = $totalAkunSemua > 0 ? round(($totalAkunDenganBuktiSemua / $totalAkunSemua) * 100, 1) : 0;
+
+        $sortLabel = match ($sortDirection) {
+            'desc' => 'Capaian Tertinggi ke Terendah',
+            'asc' => 'Capaian Terendah ke Tertinggi',
+            default => 'Nama OPD (A-Z)',
+        };
+
+        $meta = [
+            'by_budget' => $byBudget,
+            'urutan' => $sortLabel,
+            'irban' => $selectedIrbanName ?? 'Semua Irban',
+            'show_irban' => $showIrbanFilter,
+            'search' => $request->input('search'),
+            'dicetak_oleh' => $user->name,
+        ];
+
+        $totals = (object) [
+            'jumlah_opd' => $opdSummaries->count(),
+            'total_sp2d' => $totalSp2dSemua,
+            'total_anggaran' => $totalAnggaranSemua,
+            'total_akun' => $totalAkunSemua,
+            'akun_dengan_bukti' => $totalAkunDenganBuktiSemua,
+            'akun_lengkap' => $totalAkunLengkapSemua,
+            'akun_perlu_perbaikan' => $totalAkunPerluPerbaikanSemua,
+            'akun_belum_dinilai' => $totalAkunBelumDinilaiSemua,
+            'akun_tidak_ada_bukti' => $totalAkunTidakAdaBuktiSemua,
+            'anggaran_lengkap' => $opdSummaries->sum('anggaran_lengkap'),
+            'anggaran_perlu_perbaikan' => $opdSummaries->sum('anggaran_perlu_perbaikan'),
+            'anggaran_belum_dinilai' => $opdSummaries->sum('anggaran_belum_dinilai'),
+            'anggaran_tidak_ada_bukti' => $opdSummaries->sum('anggaran_tidak_ada_bukti'),
+            'capaian_aktual' => $capaianAktual,
+            'rata_persentase' => $rataPersentase,
+        ];
+
+        if ($byBudget) {
+            $this->calculateBudgetCoverage($totals);
+            $totals->capaian_aktual = $totals->persentase;
+        }
+        $filename = 'rekap-capaian-spj-' . ($byBudget ? 'anggaran-' : '') . date('Ymd');
+        if ($export === 'pdf') {
+            $pdf = Pdf::loadView($byBudget ? 'reports.rekap-capaian-anggaran' : 'reports.rekap-capaian-pdf', [
+                'opdSummaries' => $opdSummaries,
+                'totals' => $totals,
+                'meta' => $meta,
+                'logo' => $this->logoBase64(),
+            ])->setPaper('a4', 'landscape');
+
+            return $pdf->stream($filename . '.pdf');
+        }
+
+        if ($export === 'excel') {
+            return Excel::download(
+                new \App\Exports\RekapCapaianExport($opdSummaries, $totals, $meta),
+                $filename . '.xlsx'
+            );
+        }
+
+        return view('reports.rekap-capaian', [
+            'opdSummaries' => $opdSummaries,
+            'totals' => $totals,
+            'sortDirection' => $sortDirection,
+            'totalAnggaranSemua' => $totalAnggaranSemua,
+            'totalSp2dSemua' => $totalSp2dSemua,
+            'rataPersentase' => $rataPersentase,
+            'capaianAktual' => $capaianAktual,
+            'showIrbanFilter' => $showIrbanFilter,
+            'irbanUsers' => $irbanUsers,
+        ]);
+    }
+
+    private function calculateBudgetCoverage(object $row): void
+    {
+        // Status bukti melekat pada nilai akun belanja, bukan nilai bruto SP2D.
+        $row->nilai_tercakup = $row->anggaran_lengkap + $row->anggaran_perlu_perbaikan + $row->anggaran_belum_dinilai;
+        $row->total_nilai_akun = $row->nilai_tercakup + $row->anggaran_tidak_ada_bukti;
+        $row->persentase = $row->total_nilai_akun > 0
+            ? round(100 * $row->nilai_tercakup / $row->total_nilai_akun, 1)
+            : 0;
+    }
+
+    /**
+     * Endpoint JSON rincian akun belanja per OPD berdasarkan status
+     * (perlu_perbaikan, belum_dinilai, tidak_ada_bukti, lengkap) untuk modal
+     * pada halaman Cetak Rekap Capaian.
+     */
+    public function rekapCapaianAccounts(Request $request, Opd $opd)
+    {
+        $user = auth()->user();
+        $isAdminInspektorat = $user->canViewAllOpds();
+        $isIrban = $user->isIrbanLike();
+
+        if (!$isAdminInspektorat) {
+            if ($isIrban) {
+                $allowed = AuditorOpdAssignment::where('user_id', $user->irbanScopeUserId())
+                    ->where('opd_id', $opd->id)
+                    ->exists();
+                abort_unless($allowed, 403, 'Anda tidak memiliki akses ke OPD ini.');
+            } else {
+                abort_unless((int) $user->opd_id === (int) $opd->id, 403, 'Anda tidak memiliki akses ke OPD ini.');
+            }
+        }
+
+        $statusFilter = $request->input('status');
+        $allowedStatuses = [
+            'perlu_perbaikan' => 'Perlu Perbaikan',
+            'belum_dinilai' => 'Belum Dinilai',
+            'tidak_ada_bukti' => 'Tidak Ada Bukti',
+            'lengkap' => 'Lengkap',
+        ];
+        abort_unless(isset($allowedStatuses[$statusFilter]), 422, 'Status tidak valid.');
+
+        $sp2ds = Sp2d::where('opd_id', $opd->id)
+            ->orderBy('tanggal')
+            ->orderBy('nomor_sp2d')
+            ->get(['id', 'nomor_sp2d', 'tanggal', 'jumlah_total']);
+
+        $sp2dIds = $sp2ds->pluck('id')->all();
+
+        if (empty($sp2dIds)) {
+            return response()->json([
+                'opd_nama' => $opd->nama_opd,
+                'status' => $statusFilter,
+                'status_label' => $allowedStatuses[$statusFilter],
+                'total_sp2d' => 0,
+                'total_akun' => 0,
+                'total_nilai_sp2d' => 0,
+                'total_nilai_akun' => 0,
+                'groups' => [],
+            ]);
+        }
+
+        $budgetCodeIdsWithBukti = DB::table('spj_documents')
+            ->join('spj', 'spj.id', '=', 'spj_documents.spj_id')
+            ->where('spj_documents.document_type', 'bukti_belanja')
+            ->whereNotNull('spj_documents.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds)
+            ->distinct()
+            ->pluck('spj_documents.sp2d_budget_code_id')
+            ->flip();
+
+        $sp2dIdsWithGabunganBukti = DB::table('spj_documents')
+            ->join('spj', 'spj.id', '=', 'spj_documents.spj_id')
+            ->where('spj_documents.document_type', 'bukti_belanja')
+            ->whereNull('spj_documents.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds)
+            ->distinct()
+            ->pluck('spj.sp2d_id')
+            ->flip();
+
+        $findingsPerKode = DB::table('spj_findings')
+            ->join('spj', 'spj.id', '=', 'spj_findings.spj_id')
+            ->whereNotNull('spj_findings.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds)
+            ->select('spj_findings.sp2d_budget_code_id', 'spj_findings.status_bukti', 'spj_findings.description')
+            ->get()
+            ->keyBy('sp2d_budget_code_id');
+
+        $findingsGabungan = DB::table('spj_findings')
+            ->join('spj', 'spj.id', '=', 'spj_findings.spj_id')
+            ->whereNull('spj_findings.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds)
+            ->select('spj.sp2d_id', 'spj_findings.status_bukti', 'spj_findings.description')
+            ->get()
+            ->keyBy('sp2d_id');
+
+        $budgetCodesBySp2d = Sp2dBudgetCode::whereIn('sp2d_id', $sp2dIds)
+            ->orderBy('kode_belanja')
+            ->orderBy('id')
+            ->get(['id', 'sp2d_id', 'kode_belanja', 'uraian', 'jumlah'])
+            ->groupBy('sp2d_id');
+
+        $groups = [];
+        $totalAkun = 0;
+        $totalNilaiAkun = 0;
+        $totalNilaiSp2d = 0;
+
+        foreach ($sp2ds as $sp2d) {
+            $codes = $budgetCodesBySp2d->get($sp2d->id, collect());
+            $matchedItems = [];
+
+            foreach ($codes as $code) {
+                $finding = $findingsPerKode->get($code->id) ?? $findingsGabungan->get($sp2d->id);
+                $statusBukti = $finding->status_bukti ?? null;
+
+                if ($statusBukti === 'belum_dibelanjakan') {
+                    $resolvedStatus = 'lengkap';
+                } else {
+                    $hasBukti = $budgetCodeIdsWithBukti->has($code->id) || $sp2dIdsWithGabunganBukti->has($sp2d->id);
+                    if (!$hasBukti) {
+                        $resolvedStatus = 'tidak_ada_bukti';
+                    } elseif ($statusBukti === 'lengkap') {
+                        $resolvedStatus = 'lengkap';
+                    } elseif ($statusBukti === 'tidak_lengkap') {
+                        $resolvedStatus = 'perlu_perbaikan';
+                    } else {
+                        $resolvedStatus = 'belum_dinilai';
+                    }
+                }
+
+                if ($resolvedStatus !== $statusFilter) {
+                    continue;
+                }
+
+                $nilaiAkun = (float) $code->jumlah;
+                $matchedItems[] = [
+                    'kode_belanja' => $code->kode_belanja ?: '-',
+                    'uraian' => $code->uraian ?: '-',
+                    'nilai' => $nilaiAkun,
+                    'catatan_reviu' => trim((string) ($finding->description ?? '')),
+                ];
+
+                $totalAkun++;
+                $totalNilaiAkun += $nilaiAkun;
+            }
+
+            if (!empty($matchedItems)) {
+                $nilaiSp2d = (float) $sp2d->jumlah_total;
+                $totalNilaiSp2d += $nilaiSp2d;
+
+                $groups[] = [
+                    'sp2d_id' => $sp2d->id,
+                    'nomor_sp2d' => $sp2d->nomor_sp2d,
+                    'review_url' => route('spj.upload', [
+                        'opd_id' => $opd->id,
+                        'search' => $sp2d->nomor_sp2d,
+                        'open_review' => $sp2d->id,
+                    ]),
+                    'tanggal' => $sp2d->tanggal ? $sp2d->tanggal->format('d/m/Y') : '-',
+                    'nilai_sp2d' => $nilaiSp2d,
+                    'subtotal_akun' => collect($matchedItems)->sum('nilai'),
+                    'items' => $matchedItems,
+                ];
+            }
+        }
+
+        return response()->json([
+            'opd_nama' => $opd->nama_opd,
+            'status' => $statusFilter,
+            'status_label' => $allowedStatuses[$statusFilter],
+            'total_sp2d' => count($groups),
+            'total_akun' => $totalAkun,
+            'total_nilai_sp2d' => $totalNilaiSp2d,
+            'total_nilai_akun' => $totalNilaiAkun,
+            'groups' => $groups,
+        ]);
+    }
+
+    /**
+     * Hitung kelengkapan bukti belanja per kumpulan SP2D (sama dengan halaman utama Upload SPJ).
+     *
+     * @param  array<int, int>  $sp2dIds
+     * @return array{0: int, 1: int, 2: float}
+     */
+    protected function hitungKelengkapanBukti(array $sp2dIds): array
+    {
+        $totalAkun = Sp2dBudgetCode::whereIn('sp2d_id', $sp2dIds ?: [0])->count();
+
+        $budgetCodeIdsWithBukti = DB::table('spj_documents')
+            ->join('spj', 'spj.id', '=', 'spj_documents.spj_id')
+            ->where('spj_documents.document_type', 'bukti_belanja')
+            ->whereNotNull('spj_documents.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds ?: [0])
+            ->distinct()
+            ->pluck('spj_documents.sp2d_budget_code_id')
+            ->all();
+
+        $sp2dIdsWithGabunganBukti = DB::table('spj_documents')
+            ->join('spj', 'spj.id', '=', 'spj_documents.spj_id')
+            ->where('spj_documents.document_type', 'bukti_belanja')
+            ->whereNull('spj_documents.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds ?: [0])
+            ->distinct()
+            ->pluck('spj.sp2d_id')
+            ->all();
+
+        $budgetCodeIdsBelumDibelanjakan = DB::table('spj_findings')
+            ->join('spj', 'spj.id', '=', 'spj_findings.spj_id')
+            ->where('spj_findings.status_bukti', 'belum_dibelanjakan')
+            ->whereNotNull('spj_findings.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds ?: [0])
+            ->distinct()
+            ->pluck('spj_findings.sp2d_budget_code_id')
+            ->all();
+
+        $sp2dIdsWithGabunganBelumDibelanjakan = DB::table('spj_findings')
+            ->join('spj', 'spj.id', '=', 'spj_findings.spj_id')
+            ->where('spj_findings.status_bukti', 'belum_dibelanjakan')
+            ->whereNull('spj_findings.sp2d_budget_code_id')
+            ->whereIn('spj.sp2d_id', $sp2dIds ?: [0])
+            ->distinct()
+            ->pluck('spj.sp2d_id')
+            ->all();
+
+        $akunDenganBukti = Sp2dBudgetCode::whereIn('sp2d_id', $sp2dIds ?: [0])
+            ->where(function ($q) use ($budgetCodeIdsWithBukti, $sp2dIdsWithGabunganBukti, $budgetCodeIdsBelumDibelanjakan, $sp2dIdsWithGabunganBelumDibelanjakan) {
+                $q->whereIn('id', $budgetCodeIdsWithBukti ?: [0])
+                  ->orWhereIn('sp2d_id', $sp2dIdsWithGabunganBukti ?: [0])
+                  ->orWhereIn('id', $budgetCodeIdsBelumDibelanjakan ?: [0])
+                  ->orWhereIn('sp2d_id', $sp2dIdsWithGabunganBelumDibelanjakan ?: [0]);
+            })
+            ->count();
+
+        $persentase = $totalAkun > 0 ? round(($akunDenganBukti / $totalAkun) * 100, 1) : 0;
+
+        return [$totalAkun, $akunDenganBukti, $persentase];
     }
 
     /**

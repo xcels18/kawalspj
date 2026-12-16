@@ -3,7 +3,7 @@
         <div class="flex items-center justify-between w-full">
             <div>
                 <h1 class="page-title">Dashboard</h1>
-                <p class="text-sm text-slate-500 mt-0.5">Pusat kendali monitoring kelengkapan bukti SPJ, realisasi SP2D, dan kinerja OPD</p>
+                <p class="text-sm text-slate-500 mt-0.5">Pantau kelengkapan bukti SPJ, realisasi SP2D, dan kinerja OPD</p>
             </div>
         </div>
     </x-slot>
@@ -32,23 +32,9 @@
         $pctDanaBlmDinilai = $totalAkunAnggaran > 0 ? round(($anggaranBelumDinilai / $totalAkunAnggaran) * 100, 1) : 0;
         $pctDanaBlmBukti = $totalAkunAnggaran > 0 ? round(($anggaranBelumAdaBukti / $totalAkunAnggaran) * 100, 1) : 0;
 
-        // SVG Donut Chart geometry (r = 54, circumference = 2 * pi * 54 = 339.292)
-        $donutR = 54;
-        $donutC = 2 * M_PI * $donutR;
-        $segLengkap = $totalAkunBelanja > 0 ? ($akunLengkap / $totalAkunBelanja) * $donutC : 0;
-        $segPerbaikan = $totalAkunBelanja > 0 ? ($akunTidakLengkap / $totalAkunBelanja) * $donutC : 0;
-        $segBlmDinilai = $totalAkunBelanja > 0 ? ($akunBelumDinilai / $totalAkunBelanja) * $donutC : 0;
-        $segBlmBukti = $totalAkunBelanja > 0 ? ($akunBelumAdaBukti / $totalAkunBelanja) * $donutC : 0;
-
-        $offLengkap = 0;
-        $offPerbaikan = -$segLengkap;
-        $offBlmDinilai = -($segLengkap + $segPerbaikan);
-        $offBlmBukti = -($segLengkap + $segPerbaikan + $segBlmDinilai);
-
         $totalRec = $recSummary->approved + $recSummary->pending + $recSummary->rejected;
     @endphp
 
-    {{-- UI/UX Pro Max: Executive Enterprise Swiss (Inter + Institutional Slate-Blue) --}}
     <style>
         :root {
             --sw-bg: #f4f6f9;
@@ -71,8 +57,8 @@
         .sw-dash {
             background: var(--sw-bg);
             color: var(--sw-ink);
-            font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
-            font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+            font-family: var(--app-font) !important;
+            font-feature-settings: normal;
             min-height: calc(100vh - 4rem);
         }
         .sw-dash h1,
@@ -80,7 +66,7 @@
         .sw-dash h3,
         .sw-dash h4,
         .sw-display {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
+            font-family: var(--app-font) !important;
             letter-spacing: -0.025em;
         }
         .sw-num {
@@ -90,82 +76,11 @@
             width: 100%;
             max-width: 1480px;
             margin: 0 auto;
-            padding: 1.5rem 1.25rem 2.75rem;
+            padding: 1.25rem 1rem 2.75rem;
         }
         @media (min-width: 1024px) {
             .sw-wrap {
-                padding: 1.75rem 2rem 3rem;
-            }
-        }
-
-        /* Editorial Header Strip (Google-style clean card + straight accent) */
-        .sw-header-strip {
-            background: #ffffff;
-            border: 1px solid #dadce0;
-            border-radius: 0.75rem;
-            padding: 1.25rem 1.5rem;
-            box-shadow: 0 1px 2px rgba(60, 64, 67, 0.08);
-            display: flex;
-            flex-direction: column;
-            gap: 1.1rem;
-        }
-        .sw-header-title-block {
-            border-left: 3px solid var(--sw-primary);
-            padding-left: 1rem;
-        }
-        .sw-header-stats {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 0.75rem 1.25rem;
-            flex-shrink: 0;
-        }
-        @media (min-width: 640px) {
-            .sw-header-stats {
-                grid-template-columns: repeat(4, auto);
-                gap: 0.5rem 1.5rem;
-            }
-        }
-        @media (min-width: 1024px) {
-            .sw-header-stats {
-                border-left: 1px solid #e5e7eb;
-                padding-left: 1.5rem;
-            }
-        }
-        .sw-header-metrics {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 0.5rem;
-            margin-top: 0.65rem;
-        }
-        .sw-metric-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            padding: 0.25rem 0.65rem;
-            border-radius: 0.45rem;
-            background: #f3f5f8;
-            border: 1px solid #e5e8ee;
-            font-size: 0.75rem;
-            color: var(--sw-muted);
-        }
-        .sw-metric-chip strong {
-            color: var(--sw-ink);
-            font-weight: 700;
-        }
-        .sw-metric-chip-accent {
-            background: #ecfdf5;
-            border-color: #a7f3d0;
-            color: #065f46;
-        }
-        .sw-metric-chip-accent strong {
-            color: #047857;
-        }
-        @media (min-width: 1024px) {
-            .sw-header-strip {
-                flex-direction: row;
-                align-items: center;
-                justify-content: space-between;
+                padding-inline: 2rem;
             }
         }
 
@@ -327,7 +242,7 @@
         .sw-dash .sw-table thead th {
             background: #fafbfc !important;
             color: var(--sw-muted) !important;
-            font-size: 0.6875rem !important;
+            font-size: 12px !important;
             font-weight: 600 !important;
             text-transform: uppercase;
             letter-spacing: 0.05em !important;
@@ -339,7 +254,7 @@
             padding: 0.8rem 1rem !important;
             border-bottom: 1px solid #f1f3f5 !important;
             color: var(--sw-ink-2) !important;
-            font-size: 0.8125rem !important;
+            font-size: 14px;
         }
         .sw-dash .sw-table tbody tr:last-child td {
             border-bottom: 0 !important;
@@ -390,8 +305,43 @@
                 transition: none !important;
             }
         }
+        @media screen {
+            .sw-dash { --sw-muted: #52647a; --sw-border: var(--ui-line); }
+            .sw-wrap { container-type: inline-size; }
+            .sw-wrap .spj-context button.sw-pill {
+                min-height: 34px;
+                padding-inline: 12px;
+                font-size: 12px;
+                gap: 6px;
+            }
+            .sw-wrap .spj-context button.sw-pill svg { width: 15px; height: 15px; }
+            .sw-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .sw-kpi-card { padding: 17px; gap: 4px; box-shadow: var(--ui-shadow); }
+            .sw-kpi-card .truncate {
+                overflow: visible;
+                white-space: normal;
+                overflow-wrap: anywhere;
+            }
+            .sw-kpi-card .sw-display.truncate { font-size: clamp(16px, 1.5cqi, 20px); }
+            .sw-kpi-card .sw-display:not(.truncate) { font-size: 26px; }
+            .sw-kpi-card > .flex:last-child { flex-wrap: wrap; gap: 6px; }
+            .sw-kpi-card p:not(.sw-display) { font-size: 12px; }
+            .sw-main-grid, .sw-rank-grid { grid-template-columns: minmax(0, 1fr); }
+            @container (min-width: 930px) {
+                .sw-main-grid { grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr); }
+                .sw-rank-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            }
+            @container (min-width: 1120px) {
+                .sw-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+            }
+            @container (max-width: 559px) {
+                .sw-kpi-grid { grid-template-columns: minmax(0, 1fr); }
+                .sw-card-head { flex-wrap: wrap; gap: 8px; }
+            }
+        }
     </style>
 
+    @include('layouts.overview-styles')
     <div class="sw-dash">
         <div class="sw-wrap space-y-6">
 
@@ -405,68 +355,50 @@
                 </div>
             @endif
 
-            {{-- 1. Minimalist Executive Header --}}
-            <header class="sw-header-strip">
-                <div class="min-w-0 sw-header-title-block">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <span class="sw-pill sw-pill-emerald">{{ $roleLabel }}</span>
-                        @if ($isAdminInspektorat)
-                            <button type="button" onclick="openExcludedOpdModal()"
-                                class="sw-pill cursor-pointer transition {{ count($excludedOpdIds) > 0 ? 'sw-pill-rose' : 'sw-pill-slate hover:bg-slate-200' }}"
-                                title="Pilih OPD yang dikecualikan dari perhitungan Dashboard">
-                                <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
-                                </svg>
-                                {{ count($excludedOpdIds) > 0 ? count($excludedOpdIds) . ' OPD Dikecualikan' : 'Pengecualian OPD' }}
-                            </button>
-                        @elseif (count($excludedOpdIds) > 0)
-                            <span class="sw-pill sw-pill-rose">{{ count($excludedOpdIds) }} OPD Dikecualikan</span>
-                        @endif
+            <section class="spj-overview" aria-label="Ringkasan dashboard">
+                <header class="spj-banner">
+                    <div class="spj-identity">
+                        <div class="spj-context">
+                            <span class="spj-short-name">{{ $roleLabel }}</span>
+                            @if ($isAdminInspektorat && !auth()->user()->hasRole('sekretaris'))
+                                <button type="button" onclick="openExcludedOpdModal()"
+                                    class="sw-pill cursor-pointer transition {{ count($excludedOpdIds) > 0 ? 'sw-pill-rose' : 'sw-pill-slate hover:bg-slate-200' }}"
+                                    title="Kelola pengecualian OPD untuk ringkasan capaian SPJ">
+                                    <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+                                    </svg>
+                                    {{ count($excludedOpdIds) > 0 ? count($excludedOpdIds) . ' OPD Dikecualikan' : 'Pengecualian OPD' }}
+                                </button>
+                            @elseif (count($excludedOpdIds) > 0)
+                                <span class="sw-pill sw-pill-rose">{{ count($excludedOpdIds) }} OPD Dikecualikan</span>
+                            @endif
+                        </div>
+                        <h2>Selamat datang, {{ Auth::user()->name }}</h2>
+                        <div class="spj-meta">
+                            <span>{{ number_format($totalOpd, 0, ',', '.') }} OPD</span>
+                            <span>{{ number_format($totalSp2d, 0, ',', '.') }} SP2D</span>
+                            <span>{{ number_format($totalAkunBelanja, 0, ',', '.') }} akun belanja</span>
+                        </div>
                     </div>
-
-                    <h2 class="text-2xl sm:text-[26px] font-bold mt-2.5 leading-tight" style="color: var(--sw-ink);">
-                        Selamat datang, {{ Auth::user()->name }}
-                    </h2>
-                    <div class="sw-header-metrics sw-num">
-                        <span class="sw-metric-chip"><strong>{{ number_format($totalOpd, 0, ',', '.') }}</strong> OPD</span>
-                        <span class="sw-metric-chip"><strong>{{ number_format($totalSp2d, 0, ',', '.') }}</strong> SP2D</span>
-                        <span class="sw-metric-chip"><strong>{{ number_format($totalAkunBelanja, 0, ',', '.') }}</strong> Akun Belanja</span>
-                        <span class="sw-metric-chip sw-metric-chip-accent">Capaian Bukti <strong>{{ number_format($persentaseBukti, 1) }}%</strong></span>
+                    <div class="spj-progress">
+                        <div class="spj-dial" style="--done: {{ $persentaseBukti }}%">
+                            <strong>{{ $totalAkunBelanja > 0 ? $persentaseBukti . '%' : '–' }}</strong>
+                        </div>
+                        <div>
+                            <h3>Capaian bukti</h3>
+                            <p>{{ number_format($akunBelanjaDenganBukti, 0, ',', '.') }} dari {{ number_format($totalAkunBelanja, 0, ',', '.') }} akun</p>
+                        </div>
                     </div>
-                </div>
-
+                </header>
                 @can('view_reports')
-                <div class="sw-header-stats sw-num">
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sw-muted);">Lengkap</div>
-                        <div class="sw-display text-lg font-bold leading-tight mt-0.5" style="color: #047857;">{{ $pctDanaLengkap }}%</div>
-                        <div class="text-[11px] whitespace-nowrap" style="color: var(--sw-ink-2);">Rp {{ number_format($anggaranLengkap, 0, ',', '.') }}</div>
-                    </div>
-
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sw-muted);">Tdk Lengkap</div>
-                        <div class="sw-display text-lg font-bold leading-tight mt-0.5" style="color: #b45309;">{{ $pctDanaPerbaikan }}%</div>
-                        <div class="text-[11px] whitespace-nowrap" style="color: var(--sw-ink-2);">Rp {{ number_format($anggaranTidakLengkap, 0, ',', '.') }}</div>
-                    </div>
-
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sw-muted);">Blm Dinilai</div>
-                        <div class="sw-display text-lg font-bold leading-tight mt-0.5 text-slate-600">{{ $pctDanaBlmDinilai }}%</div>
-                        <div class="text-[11px] whitespace-nowrap" style="color: var(--sw-ink-2);">Rp {{ number_format($anggaranBelumDinilai, 0, ',', '.') }}</div>
-                    </div>
-
-                    <div>
-                        <div class="text-[10px] font-semibold uppercase tracking-wider" style="color: var(--sw-muted);">Tdk Ada Bukti</div>
-                        <div class="sw-display text-lg font-bold leading-tight mt-0.5" style="color: #be123c;">{{ $pctDanaBlmBukti }}%</div>
-                        <div class="text-[11px] whitespace-nowrap" style="color: var(--sw-ink-2);">Rp {{ number_format($anggaranBelumAdaBukti, 0, ',', '.') }}</div>
-                    </div>
-
-                    <div style="grid-column: 1 / -1; text-align: right; font-size: 10px; color: var(--sw-muted); margin-top: 2px;">
-                        * Persentase dihitung berdasarkan nilai anggaran
-                    </div>
-                </div>
+                    @include('layouts.budget-metrics', ['metrics' => [
+                            ['Lengkap', $pctDanaLengkap, $anggaranLengkap, 'green'],
+                            ['Tidak lengkap', $pctDanaPerbaikan, $anggaranTidakLengkap, 'amber'],
+                            ['Belum dinilai', $pctDanaBlmDinilai, $anggaranBelumDinilai, 'slate'],
+                            ['Tidak ada bukti', $pctDanaBlmBukti, $anggaranBelumAdaBukti, 'rose'],
+                        ]])
                 @endcan
-            </header>
+            </section>
 
             @can('view_reports')
             {{-- 2. 4-Column Executive KPI Strip --}}
@@ -561,148 +493,7 @@
             {{-- 3. Primary Analytics: Rekonsiliasi Donut (8 col) + Rekomendasi Tagihan & Navigasi (4 col) --}}
             <section class="sw-main-grid" aria-label="Analitik Rekonsiliasi dan Rekomendasi">
                 {{-- Left: Rekonsiliasi 4 Status Bukti Akun Belanja --}}
-                <div class="sw-card flex flex-col">
-                    <div class="sw-card-head">
-                        <div>
-                            <h3 class="text-sm font-semibold" style="color: var(--sw-ink);">Rekonsiliasi 4 Status Bukti Akun Belanja</h3>
-                            <p class="text-xs mt-0.5" style="color: var(--sw-muted);">Rincian jumlah akun dan nilai dana dari {{ number_format($totalAkunBelanja, 0, ',', '.') }} akun belanja</p>
-                        </div>
-                        <span class="sw-pill sw-pill-slate sw-num">
-                            Total: Rp {{ number_format($totalAkunAnggaran, 0, ',', '.') }}
-                        </span>
-                    </div>
-
-                    {{-- Clean Segmented Distribution Bar --}}
-                    <div class="px-5 pt-4">
-                        <div class="h-2 w-full rounded-full overflow-hidden flex bg-slate-100">
-                            @if ($pctAkunLengkap > 0)
-                                <div style="width: {{ $pctAkunLengkap }}%; background: #059669;" title="Lengkap: {{ $pctAkunLengkap }}%"></div>
-                            @endif
-                            @if ($pctAkunPerbaikan > 0)
-                                <div style="width: {{ $pctAkunPerbaikan }}%; background: #d97706;" title="Tidak Lengkap: {{ $pctAkunPerbaikan }}%"></div>
-                            @endif
-                            @if ($pctAkunBlmDinilai > 0)
-                                <div style="width: {{ $pctAkunBlmDinilai }}%; background: #94a3b8;" title="Belum Dinilai: {{ $pctAkunBlmDinilai }}%"></div>
-                            @endif
-                            @if ($pctAkunBlmBukti > 0)
-                                <div style="width: {{ $pctAkunBlmBukti }}%; background: #e11d48;" title="Belum Ada Bukti: {{ $pctAkunBlmBukti }}%"></div>
-                            @endif
-                        </div>
-                    </div>
-
-                    <div class="p-5 flex-1 flex flex-col lg:flex-row items-center gap-6">
-                        {{-- SVG Donut Chart --}}
-                        <div class="relative shrink-0" style="width: 168px; height: 168px;">
-                            <svg width="168" height="168" style="width: 168px; height: 168px; transform: rotate(-90deg); display: block;" viewBox="0 0 140 140" aria-hidden="true">
-                                <circle cx="70" cy="70" r="{{ $donutR }}" fill="none" stroke="#f1f5f9" stroke-width="13" />
-                                <circle cx="70" cy="70" r="43" fill="none" stroke="#f1f5f9" stroke-width="1" />
-                                @if ($segLengkap > 0)
-                                <circle cx="70" cy="70" r="{{ $donutR }}" fill="none" stroke="#10b981" stroke-width="13"
-                                    stroke-dasharray="{{ number_format(max(0, $segLengkap - 1.5), 2, '.', '') }} {{ number_format($donutC, 2, '.', '') }}"
-                                    stroke-dashoffset="{{ number_format($offLengkap, 2, '.', '') }}" />
-                                @endif
-                                @if ($segPerbaikan > 0)
-                                <circle cx="70" cy="70" r="{{ $donutR }}" fill="none" stroke="#f59e0b" stroke-width="13"
-                                    stroke-dasharray="{{ number_format(max(0, $segPerbaikan - 1.5), 2, '.', '') }} {{ number_format($donutC, 2, '.', '') }}"
-                                    stroke-dashoffset="{{ number_format($offPerbaikan, 2, '.', '') }}" />
-                                @endif
-                                @if ($segBlmDinilai > 0)
-                                <circle cx="70" cy="70" r="{{ $donutR }}" fill="none" stroke="#94a3b8" stroke-width="13"
-                                    stroke-dasharray="{{ number_format(max(0, $segBlmDinilai - 1.5), 2, '.', '') }} {{ number_format($donutC, 2, '.', '') }}"
-                                    stroke-dashoffset="{{ number_format($offBlmDinilai, 2, '.', '') }}" />
-                                @endif
-                                @if ($segBlmBukti > 0)
-                                <circle cx="70" cy="70" r="{{ $donutR }}" fill="none" stroke="#f43f5e" stroke-width="13"
-                                    stroke-dasharray="{{ number_format(max(0, $segBlmBukti - 1.5), 2, '.', '') }} {{ number_format($donutC, 2, '.', '') }}"
-                                    stroke-dashoffset="{{ number_format($offBlmBukti, 2, '.', '') }}" />
-                                @endif
-                            </svg>
-                            <div class="absolute inset-0 flex flex-col items-center justify-center text-center sw-num">
-                                <span class="text-[10px] font-medium uppercase tracking-wider" style="color: var(--sw-muted);">Total Akun</span>
-                                <span class="sw-display text-2xl font-bold leading-tight mt-0.5" style="color: var(--sw-ink);">{{ number_format($totalAkunBelanja, 0, ',', '.') }}</span>
-                                <span class="text-[10px] font-semibold mt-0.5" style="color: #059669;">{{ $pctAkunLengkap }}% tuntas</span>
-                            </div>
-                        </div>
-
-                        {{-- Reconciliation Table --}}
-                        <div class="flex-1 w-full overflow-x-auto">
-                            <table class="sw-table sw-num">
-                                <thead>
-                                    <tr>
-                                        <th>Status Bukti Akun</th>
-                                        <th class="text-right">Akun</th>
-                                        <th class="text-right">% Akun</th>
-                                        <th class="text-right">Nilai Dana (Rp)</th>
-                                        <th class="text-right">% Dana</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <tr>
-                                        <td>
-                                            <div class="flex items-center gap-2 font-semibold" style="color: var(--sw-ink);">
-                                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: #059669;"></span>
-                                                Bukti Lengkap (Tuntas)
-                                            </div>
-                                            <div class="text-[11px] pl-4.5" style="color: var(--sw-muted);">Sudah diunggah &amp; dinilai lengkap</div>
-                                        </td>
-                                        <td class="text-right font-semibold" style="color: #047857;">{{ number_format($akunLengkap, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs" style="color: #047857;">{{ $pctAkunLengkap }}%</td>
-                                        <td class="text-right text-xs font-medium whitespace-nowrap" style="color: var(--sw-ink);">Rp {{ number_format($anggaranLengkap, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs" style="color: var(--sw-muted);">{{ $pctDanaLengkap }}%</td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <div class="flex items-center gap-2 font-semibold" style="color: var(--sw-ink);">
-                                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: #d97706;"></span>
-                                                Bukti Tidak Lengkap
-                                            </div>
-                                            <div class="text-[11px] pl-4.5" style="color: var(--sw-muted);">Sudah diunggah, perlu perbaikan berkas</div>
-                                        </td>
-                                        <td class="text-right font-semibold" style="color: #b45309;">{{ number_format($akunTidakLengkap, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs" style="color: #b45309;">{{ $pctAkunPerbaikan }}%</td>
-                                        <td class="text-right text-xs font-medium whitespace-nowrap" style="color: var(--sw-ink);">Rp {{ number_format($anggaranTidakLengkap, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs" style="color: var(--sw-muted);">{{ $pctDanaPerbaikan }}%</td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <div class="flex items-center gap-2 font-semibold" style="color: var(--sw-ink);">
-                                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: #94a3b8;"></span>
-                                                Bukti Belum Dinilai
-                                            </div>
-                                            <div class="text-[11px] pl-4.5" style="color: var(--sw-muted);">Menunggu reviu pemeriksa</div>
-                                        </td>
-                                        <td class="text-right font-semibold text-slate-600">{{ number_format($akunBelumDinilai, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs text-slate-500">{{ $pctAkunBlmDinilai }}%</td>
-                                        <td class="text-right text-xs font-medium whitespace-nowrap" style="color: var(--sw-ink);">Rp {{ number_format($anggaranBelumDinilai, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs" style="color: var(--sw-muted);">{{ $pctDanaBlmDinilai }}%</td>
-                                    </tr>
-                                    <tr>
-                                        <td>
-                                            <div class="flex items-center gap-2 font-semibold" style="color: var(--sw-ink);">
-                                                <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background: #e11d48;"></span>
-                                                Belum Ada Bukti
-                                            </div>
-                                            <div class="text-[11px] pl-4.5" style="color: var(--sw-muted);">Belum ada file bukti SPJ diunggah</div>
-                                        </td>
-                                        <td class="text-right font-semibold" style="color: #be123c;">{{ number_format($akunBelumAdaBukti, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs" style="color: #be123c;">{{ $pctAkunBlmBukti }}%</td>
-                                        <td class="text-right text-xs font-semibold whitespace-nowrap" style="color: #be123c;">Rp {{ number_format($anggaranBelumAdaBukti, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs font-semibold" style="color: #be123c;">{{ $pctDanaBlmBukti }}%</td>
-                                    </tr>
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <td class="text-xs uppercase tracking-wider" style="color: var(--sw-muted);">Total Rekonsiliasi</td>
-                                        <td class="text-right">{{ number_format($totalAkunBelanja, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs">100%</td>
-                                        <td class="text-right text-xs whitespace-nowrap">Rp {{ number_format($totalAkunAnggaran, 0, ',', '.') }}</td>
-                                        <td class="text-right text-xs">100%</td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+                @include('dashboard.evidence-donut')
 
                 {{-- Right Column: Rekomendasi Tagihan + Navigasi Modul Utama --}}
                 <div class="flex flex-col gap-5">
@@ -713,7 +504,7 @@
                                 <h3 class="text-sm font-semibold" style="color: var(--sw-ink);">Rekomendasi Tagihan</h3>
                                 <p class="text-xs mt-0.5" style="color: var(--sw-muted);">Syarat aktif: <strong style="color: var(--sw-ink);">&gt; {{ $recSummary->min_percent_label }}%</strong></p>
                             </div>
-                            @if (auth()->user()->can('propose_billing_recommendation') || auth()->user()->can('review_billing_recommendation'))
+                            @if (auth()->user()->hasRole('sekretaris') || auth()->user()->can('propose_billing_recommendation') || auth()->user()->can('review_billing_recommendation'))
                                 <a href="{{ route('billing-recommendations.index') }}" class="text-xs font-semibold hover:underline" style="color: var(--sw-primary);">
                                     Kelola &rarr;
                                 </a>
@@ -747,19 +538,19 @@
                             <h3 class="text-sm font-semibold" style="color: var(--sw-ink);">Navigasi Modul Utama</h3>
                         </div>
                         <div class="p-4 grid grid-cols-2 gap-2.5">
-                            @can('upload_spj')
+                            @if (auth()->user()->hasRole('sekretaris') || auth()->user()->canAny(['upload_spj', 'review_spj']))
                             <a href="{{ route('spj.upload') }}" class="sw-btn justify-between py-2.5 px-3.5">
-                                <span>Upload SPJ</span>
+                                <span>{{ auth()->user()->hasRole('sekretaris') ? 'Lihat SPJ' : 'Upload SPJ' }}</span>
                                 <span style="color: var(--sw-muted);">&rarr;</span>
                             </a>
-                            @endcan
+                            @endif
                             @can('manage_sp2d')
                             <a href="{{ route('sp2d.index') }}" class="sw-btn justify-between py-2.5 px-3.5">
                                 <span>Kelola SP2D</span>
                                 <span style="color: var(--sw-muted);">&rarr;</span>
                             </a>
                             @endcan
-                            @can('export_reports')
+                            @if (auth()->user()->can('export_reports'))
                             <a href="{{ route('reports.cetak') }}" class="sw-btn justify-between py-2.5 px-3.5">
                                 <span>Cetak Laporan</span>
                                 <span style="color: var(--sw-muted);">&rarr;</span>
@@ -768,7 +559,7 @@
                                 <span>Rekap Capaian</span>
                                 <span style="color: var(--sw-muted);">&rarr;</span>
                             </a>
-                            @endcan
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -874,11 +665,11 @@
                             <h3 class="text-sm font-semibold" style="color: var(--sw-ink);">Top 5 OPD Kinerja Terbaik</h3>
                             <p class="text-xs mt-0.5" style="color: var(--sw-muted);">Persentase akun sudah memiliki bukti SPJ tertinggi</p>
                         </div>
-                        @can('export_reports')
+                        @if (auth()->user()->can('export_reports'))
                             <a href="{{ route('reports.rekap-capaian', ['sort_kelengkapan' => 'desc']) }}" class="text-xs font-semibold hover:underline" style="color: var(--sw-primary);">
                                 Lihat Semua &rarr;
                             </a>
-                        @endcan
+                        @endif
                     </div>
                     <div>
                         @forelse ($topOpds as $idx => $row)
@@ -920,11 +711,11 @@
                             <h3 class="text-sm font-semibold" style="color: var(--sw-ink);">5 OPD Prioritas Tindak Lanjut</h3>
                             <p class="text-xs mt-0.5" style="color: var(--sw-muted);">Capaian terendah &amp; nominal dana belum ada bukti</p>
                         </div>
-                        @can('export_reports')
+                        @if (auth()->user()->can('export_reports'))
                             <a href="{{ route('reports.rekap-capaian', ['sort_kelengkapan' => 'asc']) }}" class="text-xs font-semibold hover:underline" style="color: #be123c;">
                                 Lihat Semua &rarr;
                             </a>
-                        @endcan
+                        @endif
                     </div>
                     <div>
                         @forelse ($bottomOpds as $idx => $row)
@@ -1065,67 +856,7 @@
 
             {{-- 6. Rekap Kinerja per Wilayah Irban --}}
             @if ($irbanSummaries->isNotEmpty())
-            <section class="sw-card" aria-label="Rekap Kinerja per Wilayah Irban">
-                <div class="sw-card-head">
-                    <div>
-                        <h3 class="text-sm font-semibold" style="color: var(--sw-ink);">Rekap Kinerja per Wilayah Irban</h3>
-                        <p class="text-xs mt-0.5" style="color: var(--sw-muted);">Perbandingan anggaran SP2D, dana belum ada bukti, capaian aktual, dan rata-rata per OPD</p>
-                    </div>
-                </div>
-                <div class="overflow-x-auto">
-                    <table class="sw-table sw-num">
-                        <thead>
-                            <tr>
-                                <th>Wilayah Irban</th>
-                                <th class="text-center">OPD</th>
-                                <th class="text-center">SP2D</th>
-                                <th class="text-right">Total Dana SP2D</th>
-                                <th class="text-right">Dana Belum Ada Bukti</th>
-                                <th class="text-center">Akun Berbukti</th>
-                                <th class="w-48">Capaian Aktual</th>
-                                <th class="text-center">Rata-rata OPD</th>
-                                <th class="text-center w-24">Aksi</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            @foreach ($irbanSummaries as $ir)
-                                @php
-                                    $irColor = $ir->persentase >= 80 ? '#059669' : ($ir->persentase >= 40 ? '#d97706' : '#e11d48');
-                                @endphp
-                                <tr>
-                                    <td>
-                                        <div class="font-semibold" style="color: var(--sw-ink);">{{ $ir->label }}</div>
-                                        @if ($ir->label !== $ir->nama)
-                                            <div class="text-xs" style="color: var(--sw-muted);">{{ $ir->nama }}</div>
-                                        @endif
-                                    </td>
-                                    <td class="text-center font-medium">{{ $ir->total_opd }}</td>
-                                    <td class="text-center">{{ number_format($ir->total_sp2d, 0, ',', '.') }}</td>
-                                    <td class="text-right font-medium whitespace-nowrap" style="color: var(--sw-ink);">Rp {{ number_format($ir->total_anggaran, 0, ',', '.') }}</td>
-                                    <td class="text-right font-semibold whitespace-nowrap" style="color: #be123c;">Rp {{ number_format($ir->anggaran_belum_ada_bukti, 0, ',', '.') }}</td>
-                                    <td class="text-center text-xs whitespace-nowrap">
-                                        <strong style="color: var(--sw-ink);">{{ number_format($ir->akun_dengan_bukti, 0, ',', '.') }}</strong> / {{ number_format($ir->total_akun, 0, ',', '.') }}
-                                    </td>
-                                    <td>
-                                        <div class="flex items-center gap-2.5">
-                                            <div class="flex-1 sw-track">
-                                                <div class="h-full rounded-full" style="width: {{ min(100, $ir->persentase) }}%; background: {{ $irColor }};"></div>
-                                            </div>
-                                            <span class="text-xs font-semibold w-11 text-right" style="color: {{ $irColor }};">{{ number_format($ir->persentase, 1) }}%</span>
-                                        </div>
-                                    </td>
-                                    <td class="text-center text-xs font-semibold">{{ number_format($ir->rata_opd, 1) }}%</td>
-                                    <td class="text-center">
-                                        <a href="{{ route('spj.upload', ['irban_id' => $ir->id]) }}" class="sw-btn py-1 px-3">
-                                            Detail
-                                        </a>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+            @include('dashboard.irban-performance')
             @endif
         @endcan
         </div>
@@ -1219,7 +950,7 @@
                                 grid: { display: false },
                                 ticks: {
                                     color: '#64748b',
-                                    font: { family: 'Inter, sans-serif', size: 11, weight: '500' }
+                                    font: { family: getComputedStyle(document.body).fontFamily, size: 11, weight: '500' }
                                 }
                             },
                             y: {
@@ -1228,7 +959,7 @@
                                 grid: { color: '#f1f5f9' },
                                 ticks: {
                                     color: '#64748b',
-                                    font: { family: 'Inter, sans-serif', size: 11 },
+                                    font: { family: getComputedStyle(document.body).fontFamily, size: 11 },
                                     callback: (val) => formatCompact(val)
                                 }
                             }
@@ -1375,7 +1106,7 @@
                                             ticks: {
                                                 color: '#64748b',
                                                 maxTicksLimit: 5,
-                                                font: { family: 'Inter, sans-serif', size: 10 },
+                                                font: { family: getComputedStyle(document.body).fontFamily, size: 10 },
                                                 callback: (v) => akunSortMode === 'nominal' ? formatCompact(v) : (v + 'x')
                                             }
                                         },
@@ -1385,7 +1116,7 @@
                                             ticks: {
                                                 color: '#334155',
                                                 padding: 8,
-                                                font: { family: 'Inter, sans-serif', size: 11, weight: '500' }
+                                                font: { family: getComputedStyle(document.body).fontFamily, size: 11, weight: '500' }
                                             }
                                         }
                                     }
@@ -1419,16 +1150,16 @@
     @endcan
 
     {{-- Modal Pengecualian OPD (Admin & Inspektur) --}}
-    @if ($isAdminInspektorat)
+    @if ($isAdminInspektorat && !auth()->user()->hasRole('sekretaris'))
         <div id="excludedOpdModal" class="hidden fixed inset-0 flex items-center justify-center p-4"
             style="z-index: 9999; background: rgba(17, 24, 39, 0.5); backdrop-filter: blur(3px);">
             <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl flex flex-col overflow-hidden border border-slate-200"
-                style="max-height: 85vh; font-family: 'Inter', sans-serif;">
+                style="max-height: 85vh; font-family: var(--app-font);">
                 <div class="px-6 py-4 flex items-start justify-between gap-3 shrink-0 border-b border-slate-200 bg-slate-50/70">
                     <div>
                         <p class="text-[11px] font-semibold uppercase tracking-wider" style="color: #1d4ed8;">Pengaturan Dashboard</p>
                         <h3 class="text-base font-bold text-slate-900 mt-0.5">Pengecualian OPD dari Perhitungan</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Centang OPD yang <strong class="text-slate-800">tidak</strong> dimasukkan ke dalam seluruh hitungan Dashboard.</p>
+                        <p class="text-xs text-slate-500 mt-0.5">OPD yang dicentang tidak disertakan dalam ringkasan lintas OPD di Dashboard, daftar Upload &amp; Reviu SPJ, serta Rekap Capaian dan ekspor PDF/Excel. Data dan akses dokumen tetap tersedia.</p>
                     </div>
                     <button type="button" onclick="closeExcludedOpdModal()" class="text-slate-400 hover:text-slate-700 p-1 rounded-lg cursor-pointer" aria-label="Tutup modal">
                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>

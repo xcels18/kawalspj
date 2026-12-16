@@ -1,27 +1,17 @@
 <?php
-
 namespace App\Services;
-
 use App\Models\Sp2d;
 use App\Models\Sp2dBudgetCode;
+use App\Models\SpjDocument;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use setasign\Fpdi\Fpdi;
-use ZipArchive;
-
 class SpjCompileService
 {
-    /**
-     * Gabungkan file scan SP2D dengan bukti akun belanja yang dipilih menjadi
-     * satu file PDF. Mengembalikan path absolut file sementara, atau null jika
-     * tidak ada file yang bisa digabungkan.
-     */
-    public function compileSp2d(Sp2d $sp2d, array $selectedBudgetCodeIds): ?string
+    public function selectedDocuments(Sp2d $sp2d, array $selectedBudgetCodeIds): \Illuminate\Support\Collection
     {
         $spj = $sp2d->spj()->with('documents')->first();
 
         if (!$spj) {
-            return null;
+            return collect();
         }
 
         $documents = $spj->documents;
@@ -35,7 +25,7 @@ class SpjCompileService
         // Id "0" adalah item virtual untuk SP2D tanpa akun belanja terdaftar
         // yang dipilih langsung agar bukti belanja gabungannya ikut dikompilasi.
         $normalizedIds = array_map('intval', $selectedBudgetCodeIds);
-        $gabunganDipilihLangsung = in_array(0, $normalizedIds, true);
+        $gabunganDipilihLangsung = in_array(0, $normalizedIds, true) && !$sp2d->budgetCodes()->exists();
         $realBudgetCodeIds = array_filter($normalizedIds, fn ($id) => $id !== 0);
 
         $budgetCodes = Sp2dBudgetCode::whereIn('id', $realBudgetCodeIds)
@@ -60,146 +50,74 @@ class SpjCompileService
         }
 
         if ($filesToMerge->isEmpty()) {
-            return null;
+            return collect();
         }
 
-        $pdf = new Fpdi();
-        $adaKonten = false;
-
-        foreach ($filesToMerge as $doc) {
-            $disk = Storage::disk('local')->exists($doc->file_path) ? 'local' : 'public';
-
-            if (!Storage::disk($disk)->exists($doc->file_path)) {
-                continue;
+        return $filesToMerge->unique('id')->values();
+    }
+    public function archiveEntries(Sp2d $sp2d, array $selectedBudgetCodeIds): \Illuminate\Support\Collection
+    {
+        $documents = $this->selectedDocuments($sp2d, $selectedBudgetCodeIds);
+        $accounts = $sp2d->budgetCodes()->whereIn('id', $selectedBudgetCodeIds)->get()->keyBy('id');
+        $entries = collect();
+        $usedNames = [];
+        foreach ($documents as $document) {
+            if ($document->document_type === 'sp2d_scan') {
+                $labels = ['SP2D-' . $this->shortSp2dName($sp2d->nomor_sp2d)];
+            } elseif ($document->sp2d_budget_code_id) {
+                $labels = ['Bukti - ' . $accounts->get($document->sp2d_budget_code_id)->uraian];
+            } else {
+                // Bukti yang diunggah bersama tetap disertakan untuk akun yang menggunakannya.
+                $labels = $accounts->filter(fn ($account) => !$documents->contains('sp2d_budget_code_id', $account->id))
+                    ->map(fn ($account) => 'Bukti - ' . $account->uraian)->values()->all();
+                if (!$labels) $labels = ['Bukti - Tanpa Rincian Akun'];
             }
-
-            $absolutePath = Storage::disk($disk)->path($doc->file_path);
-            $extension = strtolower(pathinfo($doc->file_name, PATHINFO_EXTENSION));
-
-            if ($extension === 'pdf') {
-                if ($this->appendPdf($pdf, $absolutePath)) {
-                    $adaKonten = true;
-                }
-            } elseif (in_array($extension, ['jpg', 'jpeg', 'png'], true)) {
-                if ($this->appendImage($pdf, $absolutePath)) {
-                    $adaKonten = true;
-                }
+            foreach ($labels as $label) {
+                $stem = $this->safeName($label, 70);
+                $extension = pathinfo($document->file_name, PATHINFO_EXTENSION);
+                $extension = $extension !== '' ? '.' . $this->safeName($extension, 8) : '';
+                $name = $this->uniqueName($stem, $usedNames, 80, $extension);
+                $entries->push(['document' => $document, 'name' => $name]);
             }
         }
-
-        if (!$adaKonten) {
-            return null;
-        }
-
-        $outputDir = storage_path('app/compile-tmp');
-        if (!is_dir($outputDir)) {
-            mkdir($outputDir, 0755, true);
-        }
-
-        $outputPath = $outputDir . '/' . Str::random(12) . '_' . Str::slug($sp2d->nomor_sp2d) . '.pdf';
-        $pdf->Output($outputPath, 'F');
-
-        // Lepaskan objek PDF (beserta seluruh halaman/gambar sumber yang
-        // dimuatnya) sesegera mungkin. Penting saat mengompilasi banyak SP2D
-        // sekaligus dalam satu request supaya penggunaan memori tidak terus
-        // menumpuk dari satu SP2D ke SP2D berikutnya.
-        unset($pdf);
-        gc_collect_cycles();
-
-        return $outputPath;
+        return $entries;
     }
 
-    protected function appendPdf(Fpdi $pdf, string $path): bool
+    public function documentDisk(SpjDocument $document): string
     {
-        try {
-            $pageCount = $pdf->setSourceFile($path);
-        } catch (\Throwable $e) {
-            return false;
+        foreach (['local', 'public'] as $disk) {
+            if (Storage::disk($disk)->exists($document->file_path)) return $disk;
         }
-
-        for ($i = 1; $i <= $pageCount; $i++) {
-            $tplId = $pdf->importPage($i);
-            $size = $pdf->getTemplateSize($tplId);
-            $orientation = $size['width'] > $size['height'] ? 'L' : 'P';
-            $pdf->AddPage($orientation, [$size['width'], $size['height']]);
-            $pdf->useTemplate($tplId);
+        abort(422, 'Berkas tidak ditemukan: ' . $document->file_name);
+    }
+    public function shortSp2dName(string $number): string
+    {
+        $parts = explode('/', $number);
+        // Nomor/jenis/tahun cukup membedakan SP2D dalam satu folder OPD.
+        if (count($parts) >= 4) {
+            $year = end($parts);
+            $type = ($parts[1] === 'SP2D' && count($parts) >= 5) ? $parts[2] : $parts[1];
+            return $this->safeName($parts[0] . '-' . $type . '-' . $year, 32);
         }
-
-        return $pageCount > 0;
+        return $this->safeName($number, 32);
     }
 
-    protected function appendImage(Fpdi $pdf, string $path): bool
+    public function uniqueName(string $stem, array &$used, int $limit, string $extension = ''): string
     {
-        $info = @getimagesize($path);
-
-        if (!$info) {
-            return false;
-        }
-
-        [$pxWidth, $pxHeight] = $info;
-
-        // Muat gambar ke halaman A4, menjaga rasio, dengan margin kecil.
-        $pageWidth = 210;
-        $pageHeight = 297;
-        $margin = 10;
-        $maxWidth = $pageWidth - ($margin * 2);
-        $maxHeight = $pageHeight - ($margin * 2);
-
-        $ratio = min($maxWidth / $pxWidth, $maxHeight / $pxHeight);
-        $imgWidth = $pxWidth * $ratio;
-        $imgHeight = $pxHeight * $ratio;
-
-        $x = ($pageWidth - $imgWidth) / 2;
-        $y = ($pageHeight - $imgHeight) / 2;
-
-        $pdf->AddPage('P', [$pageWidth, $pageHeight]);
-        $pdf->Image($path, $x, $y, $imgWidth, $imgHeight);
-
-        return true;
+        $number = 1;
+        do {
+            $suffix = $number === 1 ? '' : ' (' . $number . ')';
+            $name = $this->safeName($stem, $limit - mb_strlen($suffix . $extension)) . $suffix . $extension;
+            $number++;
+        } while (isset($used[mb_strtolower($name)]));
+        $used[mb_strtolower($name)] = true;
+        return $name;
     }
 
-    /**
-     * Buat file ZIP kosong untuk menampung hasil kompilasi. Dipakai bersama
-     * addCompiledFileToZip() agar tiap SP2D langsung ditambahkan ke ZIP dan
-     * file sementaranya langsung dihapus begitu selesai diproses -- bukan
-     * menumpuk semua file PDF hasil kompilasi di disk dulu baru dibungkus di
-     * akhir. Ini menjaga penggunaan disk tetap kecil (kurang lebih hanya 1
-     * file PDF sementara aktif dalam satu waktu) walau memilih banyak SP2D.
-     * Mengembalikan [ZipArchive $zip, string $zipPath, string $opdFolder].
-     */
-    public function createZip(string $opdName): array
+    public function safeName(string $name, int $limit = 120): string
     {
-        $zipDir = storage_path('app/compile-tmp');
-        if (!is_dir($zipDir)) {
-            mkdir($zipDir, 0755, true);
-        }
-
-        $zipPath = $zipDir . '/' . Str::slug($opdName) . '_' . now()->format('Ymd_His') . '_' . Str::random(6) . '.zip';
-
-        $zip = new ZipArchive();
-
-        if ($zip->open($zipPath, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new \RuntimeException('Tidak dapat membuat file ZIP sementara.');
-        }
-
-        return [$zip, $zipPath, $this->sanitizeFolderName($opdName)];
-    }
-
-    /**
-     * Tambahkan satu file PDF hasil kompilasi ke dalam ZIP yang sedang
-     * dibangun, ke struktur folder {NamaDinas}/{NomorSP2D}/{file}.pdf.
-     */
-    public function addCompiledFileToZip(ZipArchive $zip, string $opdFolder, string $nomorSp2d, string $filePath): void
-    {
-        $sp2dFolder = $this->sanitizeFolderName($nomorSp2d);
-        $zip->addFile($filePath, "{$opdFolder}/{$sp2dFolder}/{$sp2dFolder}.pdf");
-    }
-
-    protected function sanitizeFolderName(string $name): string
-    {
-        $name = str_replace(['/', '\\'], '-', $name);
-        $name = preg_replace('/[^A-Za-z0-9\-_. ]/', '', $name);
-
-        return trim($name) ?: 'Tanpa_Nama';
+        $name = str_replace(['/', chr(92)], '-', $name);
+        $name = preg_replace('/[\x00-\x1f<>:"|?*]/u', '-', $name);
+        return rtrim(mb_substr(trim($name, " ."), 0, $limit), " .") ?: 'Tanpa_Nama';
     }
 }

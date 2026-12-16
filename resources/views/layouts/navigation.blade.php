@@ -32,11 +32,11 @@
                     </x-nav-link>
                     @endcan
 
-                    @can('upload_spj')
+                    @if (auth()->user()->hasRole('sekretaris') || auth()->user()->canAny(['upload_spj', 'review_spj']))
                     <x-nav-link :href="route('spj.upload')" :active="request()->routeIs('spj.upload')">
                         Upload SPJ
                     </x-nav-link>
-                    @endcan
+                    @endif
 
                     @can('manage_review_guide')
                     <x-nav-link :href="route('review-guides.index')" :active="request()->routeIs('review-guides.*')">
@@ -137,9 +137,9 @@
             @can('manage_sp2d')
             <x-responsive-nav-link :href="route('sp2d.index')">SP2D</x-responsive-nav-link>
             @endcan
-            @can('upload_spj')
-            <x-responsive-nav-link :href="route('spj.upload')">Upload SPJ</x-responsive-nav-link>
-            @endcan
+            @if (auth()->user()->hasRole('sekretaris') || auth()->user()->canAny(['upload_spj', 'review_spj']))
+            <x-responsive-nav-link :href="route('spj.upload')">{{ auth()->user()->hasRole('sekretaris') ? 'Lihat SPJ' : 'Upload SPJ' }}</x-responsive-nav-link>
+            @endif
             @can('manage_review_guide')
             <x-responsive-nav-link :href="route('review-guides.index')">Panduan Reviu</x-responsive-nav-link>
             @endcan

@@ -1,6 +1,8 @@
 <?php
 
+use App\Http\Controllers\Aklap\AklapDisplayController;
 use App\Http\Controllers\AuditTrail\AuditTrailController;
+use App\Http\Controllers\BillingRecommendation\BillingRecommendationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Opd\OpdController;
 use App\Http\Controllers\ProfileController;
@@ -14,7 +16,11 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', fn() => redirect()->route('login'));
 
+// Verifikasi publik keaslian surat rekomendasi via scan QR Code HP (LAN / Tailscale)
+Route::get('/cek-surat/{kode}', [BillingRecommendationController::class, 'publicVerify'])->name('billing-recommendations.public-verify');
+
 Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['auth', 'verified'])->name('dashboard');
+Route::post('/dashboard/excluded-opds', [DashboardController::class, 'updateExcludedOpds'])->middleware(['auth', 'verified'])->name('dashboard.excluded-opds');
 
 Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
@@ -47,13 +53,17 @@ Route::middleware('auth')->group(function () {
     });
 
     // SPJ Upload & Reviu Routes
-    Route::middleware(['permission:upload_spj|review_spj'])->group(function () {
+    Route::middleware(['role_or_permission:sekretaris|upload_spj|review_spj'])->group(function () {
         Route::get('/spj/upload', [SpjController::class, 'upload'])->name('spj.upload');
-        Route::post('/spj', [SpjController::class, 'store'])->name('spj.store');
         Route::get('/spj/documents/{document}/download', [SpjController::class, 'downloadDocument'])->name('spj.documents.download');
+    });
+    Route::middleware(['permission:upload_spj|review_spj'])->group(function () {
+        Route::post('/spj', [SpjController::class, 'store'])->name('spj.store');
         Route::post('/spj/{spj}/review', [SpjController::class, 'reviewStore'])->name('spj.review.store');
         Route::post('/spj/{spj}/documents', [SpjController::class, 'addDocuments'])->name('spj.documents.store');
         Route::delete('/spj/documents/{document}', [SpjController::class, 'destroyDocument'])->name('spj.documents.destroy');
+        Route::get('/spj/documents/{document}/pdf-info', [SpjController::class, 'pdfInfo'])->name('spj.documents.pdf-info');
+        Route::post('/spj/documents/{document}/trim-pdf', [SpjController::class, 'trimPdf'])->name('spj.documents.trim-pdf');
     });
 
     // Review Guide Routes
@@ -89,6 +99,8 @@ Route::middleware('auth')->group(function () {
     });
     Route::middleware(['permission:export_reports'])->group(function () {
         Route::get('/reports/cetak', [ReportController::class, 'cetakLaporan'])->name('reports.cetak');
+        Route::get('/reports/rekap-capaian', [ReportController::class, 'rekapCapaian'])->name('reports.rekap-capaian');
+        Route::get('/reports/rekap-capaian/opd/{opd}/accounts', [ReportController::class, 'rekapCapaianAccounts'])->name('reports.rekap-capaian.accounts');
     });
 
     // Compile SPJ Routes (admin)
@@ -97,7 +109,33 @@ Route::middleware('auth')->group(function () {
         Route::get('/spj-compile/opd/{opd}/sp2d', [SpjCompileController::class, 'getSp2dList'])->name('spj-compile.sp2d-list');
         Route::post('/spj-compile/budget-codes', [SpjCompileController::class, 'getBudgetCodes'])->name('spj-compile.budget-codes');
         Route::post('/spj-compile/generate', [SpjCompileController::class, 'generate'])->name('spj-compile.generate');
-        Route::get('/spj-compile/progress/{token}', [SpjCompileController::class, 'progress'])->name('spj-compile.progress');
+        Route::get('/spj-compile/documents/{document}', [SpjCompileController::class, 'document'])->name('spj-compile.document');
+    });
+
+    // Rekomendasi Tagihan (Sekretaris hanya memiliki akses baca)
+    Route::middleware(['role_or_permission:sekretaris|propose_billing_recommendation|review_billing_recommendation|view_aklap_display'])->group(function () {
+        Route::get('/rekomendasi-tagihan/{recommendation}/pdf', [BillingRecommendationController::class, 'cetakPdf'])->name('billing-recommendations.pdf');
+        Route::get('/verifikasi-rekomendasi', [BillingRecommendationController::class, 'verifyCode'])->name('billing-recommendations.verify');
+    });
+    Route::middleware(['role_or_permission:sekretaris|propose_billing_recommendation|review_billing_recommendation'])->group(function () {
+        Route::get('/rekomendasi-tagihan', [BillingRecommendationController::class, 'index'])->name('billing-recommendations.index');
+        Route::get('/rekomendasi-tagihan/{recommendation}', [BillingRecommendationController::class, 'show'])->name('billing-recommendations.show');
+    });
+    Route::middleware(['permission:propose_billing_recommendation'])->group(function () {
+        Route::post('/rekomendasi-tagihan', [BillingRecommendationController::class, 'store'])->name('billing-recommendations.store');
+        Route::delete('/rekomendasi-tagihan/{recommendation}', [BillingRecommendationController::class, 'destroy'])->name('billing-recommendations.destroy');
+    });
+    Route::middleware(['permission:review_billing_recommendation'])->group(function () {
+        Route::post('/rekomendasi-tagihan/settings/threshold', [BillingRecommendationController::class, 'updateThreshold'])->name('billing-recommendations.update-threshold');
+        Route::post('/rekomendasi-tagihan/direct-approve', [BillingRecommendationController::class, 'directApprove'])->name('billing-recommendations.direct-approve');
+        Route::post('/rekomendasi-tagihan/{recommendation}/decide', [BillingRecommendationController::class, 'decide'])->name('billing-recommendations.decide');
+    });
+
+    // Klasemen Balapan TV AKLAP BPKAD & Rekap Register (hanya untuk role: aklap, admin, inspektur)
+    Route::middleware(['permission:view_aklap_display'])->group(function () {
+        Route::get('/klasemen-aklap', [AklapDisplayController::class, 'index'])->name('aklap.display');
+        Route::get('/klasemen-aklap/data', [AklapDisplayController::class, 'data'])->name('aklap.display.data');
+        Route::get('/rekap-register-rekomendasi', [AklapDisplayController::class, 'register'])->name('aklap.register');
     });
 
     // Audit Trail Routes (admin)

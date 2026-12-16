@@ -17,7 +17,7 @@ class UserController extends Controller
      * Role internal Inspektorat yang dikelola lewat halaman ini.
      * Role sisi OPD (opd_admin, kepala_opd) tidak dikelola di sini.
      */
-    private array $manageableRoles = ['admin', 'irban', 'operator_irban', 'inspektur'];
+    private array $manageableRoles = ['admin', 'irban', 'operator_irban', 'inspektur', 'sekretaris', 'aklap'];
 
     public function index(Request $request)
     {
@@ -30,6 +30,7 @@ class UserController extends Controller
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('jabatan', 'like', "%{$search}%")
                     ->orWhere('email', 'like', "%{$search}%");
             });
         }
@@ -60,6 +61,8 @@ class UserController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'jabatan' => 'nullable|string|max:255',
+            'nip' => 'nullable|string|max:50',
             'email' => 'required|email|unique:users,email',
             'password' => 'required|string|min:8',
             'role' => ['required', Rule::in($this->manageableRoles)],
@@ -74,6 +77,8 @@ class UserController extends Controller
 
         $user = User::create([
             'name' => $validated['name'],
+            'jabatan' => trim((string) ($validated['jabatan'] ?? '')) ?: null,
+            'nip' => trim((string) ($validated['nip'] ?? '')) ?: null,
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
@@ -105,6 +110,8 @@ class UserController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
+            'jabatan' => 'nullable|string|max:255',
+            'nip' => 'nullable|string|max:50',
             'email' => ['required', 'email', Rule::unique('users', 'email')->ignore($user->id)],
             'password' => 'nullable|string|min:8',
             'role' => ['required', Rule::in($this->manageableRoles)],
@@ -118,6 +125,8 @@ class UserController extends Controller
         ]);
 
         $user->name = $validated['name'];
+        $user->jabatan = trim((string) ($validated['jabatan'] ?? '')) ?: null;
+        $user->nip = trim((string) ($validated['nip'] ?? '')) ?: null;
         $user->email = $validated['email'];
         $user->role = $validated['role'];
         $user->parent_irban_id = $validated['role'] === 'operator_irban' ? $validated['parent_irban_id'] : null;

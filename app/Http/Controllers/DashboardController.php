@@ -10,26 +10,13 @@ use App\Models\Sp2d;
 use App\Models\Spj;
 use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\IrbanPerformance;
 use App\Services\SpjProgressService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public const SETTING_KEY_EXCLUDED_OPDS = 'dashboard_excluded_opd_ids';
-
-    protected function getExcludedOpdIds(): array
-    {
-        $raw = AppSetting::getValue(self::SETTING_KEY_EXCLUDED_OPDS, '[]');
-        $decoded = json_decode((string) $raw, true);
-
-        if (!is_array($decoded)) {
-            return [];
-        }
-
-        return array_values(array_unique(array_map('intval', array_filter($decoded, 'is_numeric'))));
-    }
-
     public function updateExcludedOpds(Request $request)
     {
         $user = auth()->user();
@@ -42,18 +29,18 @@ class DashboardController extends Controller
 
         $ids = array_values(array_unique(array_map('intval', $validated['excluded_opd_ids'] ?? [])));
 
-        AppSetting::setValue(self::SETTING_KEY_EXCLUDED_OPDS, json_encode($ids), $user->id);
+        AppSetting::setValue(AppSetting::SETTING_KEY_EXCLUDED_OPDS, json_encode($ids), $user->id);
 
         ActivityLogger::log(
             'update',
             'dashboard_setting',
-            'Memperbarui pengecualian OPD pada Dashboard (' . count($ids) . ' OPD dikecualikan)'
+            'Memperbarui pengecualian OPD pada ringkasan capaian SPJ (' . count($ids) . ' OPD dikecualikan)'
         );
 
         return redirect()->route('dashboard')
             ->with('success', count($ids) > 0
-                ? count($ids) . ' OPD berhasil dikecualikan dari perhitungan Dashboard.'
-                : 'Semua OPD kembali dimasukkan ke dalam perhitungan Dashboard.');
+                ? count($ids) . ' OPD berhasil dikecualikan dari ringkasan capaian SPJ.'
+                : 'Semua OPD kembali dimasukkan ke dalam ringkasan capaian SPJ.');
     }
 
     public function index(SpjProgressService $progressService)
@@ -64,7 +51,7 @@ class DashboardController extends Controller
             return redirect()->route('aklap.register');
         }
 
-        $isAdminInspektorat = $user->hasRole('admin') || $user->hasRole('inspektur');
+        $isAdminInspektorat = $user->canViewAllOpds();
         $isIrban = $user->isIrbanLike();
 
         $assignedOpdIds = [];
@@ -75,7 +62,7 @@ class DashboardController extends Controller
         $allOpdsForExclusion = $isAdminInspektorat
             ? Opd::orderBy('nama_opd')->get(['id', 'nama_opd', 'singkatan'])
             : collect();
-        $excludedOpdIds = $this->getExcludedOpdIds();
+        $excludedOpdIds = AppSetting::excludedOpdIds();
 
         // Batasan wilayah kerja: admin & inspektur melihat seluruh OPD (dikurangi pengecualian),
         // irban hanya OPD yang menjadi wilayah kerjanya (dikurangi pengecualian), opd_admin/kepala_opd hanya OPD-nya sendiri.
@@ -277,6 +264,7 @@ class DashboardController extends Controller
                 }
 
                 $irbanSummaries->push((object) [
+                    'performance' => IrbanPerformance::calculate(array_intersect_key($statsByOpd, array_flip($ids))),
                     'id' => $irban->id,
                     'label' => $irban->jabatan ?: $irban->name,
                     'nama' => $irban->name,

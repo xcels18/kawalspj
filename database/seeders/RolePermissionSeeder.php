@@ -10,7 +10,7 @@ class RolePermissionSeeder extends Seeder
 {
     public function run(): void
     {
-        // Skema role: 3 role internal Inspektorat (admin, irban, inspektur)
+        // Skema role: role internal Inspektorat (admin, irban, inspektur, sekretaris)
         // + operator_irban (petugas upload SPJ yang menginduk ke Irban tertentu)
         // + 2 role sisi OPD (opd_admin, kepala_opd). Skema ini konsisten dengan
         // yang dipakai di seluruh aplikasi (lihat penggunaan hasRole() di controller).
@@ -19,6 +19,7 @@ class RolePermissionSeeder extends Seeder
             'irban',
             'operator_irban',
             'inspektur',
+            'sekretaris',
             'opd_admin',
             'kepala_opd',
         ];
@@ -96,6 +97,10 @@ class RolePermissionSeeder extends Seeder
         $operatorIrban = Role::findByName('operator_irban');
         $operatorIrban->syncPermissions([
             'upload_spj',
+        ]);
+
+        Role::findByName('sekretaris')->syncPermissions([
+            'view_opd', 'view_sp2d', 'view_spj', 'view_reports', 'export_reports', 'view_schedule', 'view_review_guide',
         ]);
 
         // Inspektur - dapat mereviu & melihat laporan seluruh wilayah

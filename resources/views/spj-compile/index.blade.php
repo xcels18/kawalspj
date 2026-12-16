@@ -2,7 +2,7 @@
     <x-slot name="header">
         <div>
             <h1 class="page-title">Compile SPJ</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Gabungkan file SP2D & bukti akun belanja menjadi satu PDF per SP2D, lalu unduh sebagai ZIP.</p>
+            <p class="text-sm text-slate-500 mt-0.5">Buat ZIP di browser dari file asli SP2D &amp; bukti belanja, tanpa kompresi ulang.</p>
         </div>
     </x-slot>
 
@@ -137,9 +137,10 @@
                 <!-- Step 3: Konfirmasi & Compile -->
                 <div x-show="step === 3">
                     <h2 class="text-base font-semibold text-slate-900 mb-1">Langkah 3: Konfirmasi &amp; Compile</h2>
-                    <p class="text-sm text-slate-500 mb-4">Periksa kembali SP2D dan akun belanja yang akan dikompilasi, lalu proses.</p>
+                    <p class="text-sm text-slate-500 mb-4">Folder utama OPD berisi folder SP2D. Di dalamnya langsung tersedia file SP2D-Nomor SP2D dan Bukti - Nama Akun Belanja, dengan ekstensi asli. Maksimal 1 GB per ZIP; pilih bertahap untuk data lebih besar. Biarkan halaman terbuka sampai ZIP siap.</p>
 
                     <div x-show="errorMessage" class="alert-error mb-4" x-text="errorMessage"></div>
+                    <div x-show="successMessage" class="alert-success mb-4" x-text="successMessage"></div>
 
                     <div class="space-y-3 max-h-[24rem] overflow-y-auto">
                         <template x-for="row in resumeList" :key="row.id">
@@ -174,11 +175,12 @@
                         </div>
                     </div>
 
+                    <button type="button" x-show="submitting" class="btn-secondary mt-3" @click="abortController?.abort()">Batalkan</button>
                     <div class="flex justify-between mt-6">
                         <button type="button" class="btn bg-slate-100 text-slate-600 hover:bg-slate-200" :disabled="submitting" @click="step = 2">Kembali</button>
                         <button type="button" class="btn-primary" :disabled="resumeList.length === 0 || submitting" @click="submitForm()">
                             <span x-show="!submitting">Kompilasi &amp; Unduh ZIP</span>
-                            <span x-show="submitting">Memproses...</span>
+                            <span x-show="submitting">Memproses di browser...</span>
                         </button>
                     </div>
                 </div>
@@ -186,9 +188,10 @@
         </div>
     </div>
 
-    <iframe id="compile-download-frame" name="compile-download-frame" style="display:none"></iframe>
+
 
     @push('scripts')
+    <script src="{{ asset('js/spj-local-zip.js') }}?v={{ filemtime(public_path('js/spj-local-zip.js')) }}"></script>
     <script>
         function spjCompileWizard() {
             return {
@@ -200,6 +203,8 @@
                 progressLabel: '',
                 progressPercent: 0,
                 errorMessage: '',
+                successMessage: '',
+                abortController: null,
                 sp2dList: [],
                 selectedSp2dIds: [],
                 budgetDataMap: {},
@@ -314,153 +319,47 @@
                         });
                 },
 
-                submitForm() {
+                async submitForm() {
                     if (!this.hasAnyBudgetSelected() || this.submitting) return;
                     this.submitting = true;
                     this.errorMessage = '';
+                    this.successMessage = '';
                     this.progressPercent = 0;
-
-                    const stageLabels = {
-                        pending: 'Menyiapkan...',
-                        compiling: 'Menggabungkan berkas SP2D...',
-                        zipping: 'Membungkus ZIP...',
-                        done: 'Menyiapkan unduhan...',
-                    };
-                    this.progressLabel = stageLabels.pending;
-
-                    // Unduhan file ZIP dikirim lewat submit form native ke iframe
-                    // tersembunyi (bukan fetch()+blob()). Untuk file besar (kompilasi
-                    // banyak SP2D sekaligus), fetch()+blob() harus membufer seluruh
-                    // response di memori JS terlebih dahulu sehingga rentan gagal
-                    // dengan "net::ERR_FAILED" bila koneksi sempat tersendat.
-                    // Form submit memakai mekanisme unduhan native browser yang jauh
-                    // lebih tahan terhadap hal ini.
-                    const frame = document.getElementById('compile-download-frame');
-                    const form = document.createElement('form');
-                    form.method = 'POST';
-                    form.action = '{{ route('spj-compile.generate') }}';
-                    form.target = 'compile-download-frame';
-                    form.style.display = 'none';
-
-                    const appendInput = (name, value) => {
-                        const input = document.createElement('input');
-                        input.type = 'hidden';
-                        input.name = name;
-                        input.value = value;
-                        form.appendChild(input);
-                    };
-
-                    const downloadToken = 'dl' + Date.now() + Math.random().toString(16).slice(2);
-                    const cookieName = 'spj_compile_download_' + downloadToken;
-
-                    appendInput('_token', this.csrfToken());
-                    appendInput('opd_id', this.opdId);
-                    appendInput('download_token', downloadToken);
-                    // Dikirim sebagai satu payload JSON (bukan ratusan/ribuan field
-                    // sp2d_ids[]/budget_codes[x][] terpisah) supaya tidak terpotong
-                    // diam-diam oleh batas max_input_vars PHP saat memilih banyak
-                    // SP2D + akun belanja sekaligus.
-                    appendInput('sp2d_ids_json', JSON.stringify(this.selectedSp2dIds));
-                    appendInput('budget_codes_json', JSON.stringify(this.selectedBudget));
-
-                    let settled = false;
-                    let pollTimer = null;
-                    let lastProgressKey = '';
-                    let lastProgressAt = Date.now();
-
-                    const cleanup = () => {
-                        if (settled) return;
-                        settled = true;
-                        if (pollTimer) clearInterval(pollTimer);
+                    this.progressLabel = 'Menyiapkan daftar berkas...';
+                    const controller = new AbortController();
+                    this.abortController = controller;
+                    try {
+                        const res = await fetch('{{ route('spj-compile.generate') }}', {
+                            method: 'POST',
+                            signal: controller.signal,
+                            headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': this.csrfToken() },
+                            body: JSON.stringify({ opd_id: this.opdId, sp2d_ids: this.resumeList.map(row => row.id), budget_codes: this.selectedBudget }),
+                        });
+                        const data = await res.json();
+                        if (!res.ok) throw new Error(data.message || 'Gagal menyiapkan berkas.');
+                        const blob = await SpjLocalZip.build(data.files, {
+                            signal: controller.signal,
+                            onProgress: ({ received, total, current, count }) => {
+                                this.progressPercent = total ? Math.min(99, Math.round(received / total * 100)) : 0;
+                                this.progressLabel = `Mengambil berkas ${current}/${count} (${(received / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB)`;
+                            },
+                        });
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement('a');
+                        link.href = url;
+                        link.download = data.name;
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        setTimeout(() => URL.revokeObjectURL(url), 60000);
+                        this.progressPercent = 100;
+                        this.successMessage = 'ZIP siap. Unduhan telah dimulai; periksa daftar unduhan browser.';
+                    } catch (error) {
+                        this.errorMessage = error.name === 'AbortError' ? 'Compile dibatalkan.' : (error.message || 'Compile gagal. Silakan coba lagi.');
+                    } finally {
                         this.submitting = false;
-                        this.progressLabel = '';
-                        this.progressPercent = 0;
-                        form.remove();
-                        // Bersihkan cookie penanda di sisi klien.
-                        document.cookie = cookieName + '=; Max-Age=0; path=/';
-                    };
-
-                    // Ambil status progres asli dari server (jumlah SP2D yang sudah
-                    // selesai digabungkan) supaya persentase yang ditampilkan benar-benar
-                    // mencerminkan proses di backend, bukan sekadar animasi.
-                    const checkProgress = async () => {
-                        try {
-                            const res = await fetch(`/spj-compile/progress/${downloadToken}`, {
-                                headers: { Accept: 'application/json' },
-                            });
-                            const data = await res.json();
-
-                            if (data.stage === 'error') {
-                                this.errorMessage = data.message || 'Gagal mengompilasi file.';
-                                cleanup();
-                                return;
-                            }
-
-                            const total = data.total || 0;
-                            const current = data.current || 0;
-
-                            if (data.stage === 'compiling') {
-                                this.progressPercent = total > 0 ? Math.min(90, Math.round((current / total) * 90)) : 0;
-                            } else if (data.stage === 'zipping') {
-                                this.progressPercent = 95;
-                            } else if (data.stage === 'done') {
-                                this.progressPercent = 100;
-                            }
-
-                            this.progressLabel = (stageLabels[data.stage] || 'Memproses...') +
-                                (data.stage === 'compiling' && total > 0 ? ` (${current}/${total})` : '');
-
-                            // Deteksi proses yang macet (progres tidak berubah cukup lama)
-                            // supaya pengguna tidak menunggu tanpa kepastian.
-                            const progressKey = data.stage + ':' + current;
-                            if (progressKey !== lastProgressKey) {
-                                lastProgressKey = progressKey;
-                                lastProgressAt = Date.now();
-                            } else if (Date.now() - lastProgressAt > 45000) {
-                                this.errorMessage = 'Proses kompilasi tampak berhenti/macet. Coba lagi dengan memilih SP2D yang lebih sedikit, atau periksa koneksi ke server.';
-                                cleanup();
-                            }
-                        } catch (e) {
-                            /* Satu polling gagal tidak menggagalkan seluruh proses, coba lagi di interval berikutnya. */
-                        }
-                    };
-
-                    // Sinyal utama selesainya unduhan: server menyertakan cookie
-                    // begitu header respons dikirim (baik berhasil maupun gagal),
-                    // jauh lebih cepat & lebih dapat diandalkan daripada event
-                    // onload pada iframe untuk respons attachment (yang di banyak
-                    // browser tidak konsisten terpicu untuk unduhan file).
-                    pollTimer = setInterval(() => {
-                        if (document.cookie.indexOf(cookieName + '=') !== -1) {
-                            cleanup();
-                            return;
-                        }
-                        checkProgress();
-                    }, 800);
-
-                    // Bila server mengembalikan error (JSON, direspons ke iframe
-                    // tanpa cookie penanda), tangkap pesannya di sini selama masih
-                    // sama origin.
-                    frame.onload = () => {
-                        try {
-                            const doc = frame.contentDocument || frame.contentWindow.document;
-                            const text = (doc.body && doc.body.innerText) ? doc.body.innerText.trim() : '';
-                            if (text.startsWith('{')) {
-                                const data = JSON.parse(text);
-                                this.errorMessage = data.message || 'Gagal mengompilasi file.';
-                                cleanup();
-                            }
-                        } catch (e) {
-                            /* cross-origin atau respons biner (unduhan sukses), abaikan */
-                        }
-                    };
-
-                    document.body.appendChild(form);
-                    form.submit();
-
-                    // Jaring pengaman terakhir bila polling & cookie sama sekali tidak terpicu
-                    // (mis. progress endpoint juga tidak terjangkau).
-                    setTimeout(cleanup, 900000);
+                        this.abortController = null;
+                    }
                 },
             };
         }

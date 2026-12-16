@@ -7,11 +7,113 @@
 
         <title>{{ config('app.name', 'SPJ OPD') }}</title>
 
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-        <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
-
+        @include('layouts.fonts')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+        {{-- Ukuran rem dan navigasi harus siap sebelum sidebar pertama kali dirender. --}}
+        <style>
+            html, body.simbebas-app {
+                font-family: var(--app-font) !important;
+                font-feature-settings: normal;
+                background-color: #f4f6f9 !important;
+                color: #0f172a !important;
+                font-size: 16px;
+                -webkit-font-smoothing: antialiased;
+            }
+            /* Sidebar — Executive Midnight Slate (#0F172A) + Royal Blue Accent */
+            .simbebas-sidebar {
+                background: #0f172a !important;
+                border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+            }
+            .simbebas-sidebar-brand {
+                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            }
+            .simbebas-sidebar-logo {
+                width: 38px;
+                height: 38px;
+                border-radius: 8px;
+                background: transparent;
+                box-shadow: none;
+            }
+            .simbebas-sidebar .nav-group-label {
+                font-size: 10px !important;
+                font-weight: 600 !important;
+                text-transform: uppercase;
+                letter-spacing: 0.08em !important;
+                color: #64748b !important;
+            }
+            .simbebas-sidebar .nav-link {
+                display: flex;
+                align-items: center;
+                gap: 0.7rem;
+                color: #94a3b8 !important;
+                border-radius: 0.5rem !important;
+                font-size: 13px !important;
+                font-weight: 500 !important;
+                padding: 0.55rem 0.75rem !important;
+                border-left: 0 !important;
+                transition: background-color 150ms ease, color 150ms ease;
+            }
+            .simbebas-sidebar .nav-link:hover {
+                background: rgba(255, 255, 255, 0.05) !important;
+                color: #f8fafc !important;
+            }
+            .simbebas-sidebar .nav-link.nav-active {
+                background: rgba(37, 99, 235, 0.16) !important;
+                color: #ffffff !important;
+                font-weight: 600 !important;
+                box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.24) !important;
+            }
+            .simbebas-sidebar .nav-link .nav-icon {
+                width: 18px !important;
+                height: 18px !important;
+                color: #64748b;
+                transition: color 150ms ease;
+            }
+            .simbebas-sidebar .nav-link:hover .nav-icon {
+                color: #cbd5e1;
+            }
+            .simbebas-sidebar .nav-link.nav-active .nav-icon {
+                color: #60a5fa;
+            }
+            .simbebas-sidebar .nav-profile-link {
+                display: flex;
+                align-items: center;
+                gap: 0.65rem;
+                padding: 0.5rem 0.65rem;
+                border-radius: 0.5rem;
+                transition: background-color 150ms ease;
+            }
+            .simbebas-sidebar .nav-profile-link:hover {
+                background: rgba(255, 255, 255, 0.06);
+            }
+
+            .simbebas-sidebar { transform: translateX(-100%); }
+            .simbebas-sidebar.is-open { transform: translateX(0); }
+            @media (min-width: 1024px) {
+                .simbebas-sidebar { transform: none; }
+            }
+            @media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+                .simbebas-sidebar { transition: transform 200ms ease-in-out; }
+            }
+        </style>
+        <style media="screen">
+            .simbebas-sidebar {
+                background: linear-gradient(165deg, #163b65, #102944 42%, #0e223b) !important;
+            }
+            .simbebas-sidebar .nav-group-label { color: #a6bfdc !important; font-size: 11px !important; }
+            .simbebas-sidebar .nav-link {
+                color: #e0eaf6 !important;
+                min-height: 42px;
+                font-size: 14px !important;
+                border-radius: 9px !important;
+            }
+            .simbebas-sidebar .nav-link .nav-icon { color: #afc8e5; }
+            .simbebas-sidebar .nav-link.nav-active {
+                background: #1d4ed8 !important;
+                box-shadow: inset 3px 0 #93c5fd !important;
+            }
+            .simbebas-sidebar .nav-link.nav-active .nav-icon { color: white; }
+        </style>
     </head>
     <body class="font-sans antialiased simbebas-app">
         <div x-data="{ sidebarOpen: false }" class="min-h-screen flex">
@@ -32,8 +134,8 @@
 
             <!-- Sidebar -->
             <aside
-                :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'"
-                class="simbebas-sidebar fixed inset-y-0 left-0 z-30 w-64 flex flex-col -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out"
+                :class="{ 'is-open': sidebarOpen }"
+                class="simbebas-sidebar fixed inset-y-0 left-0 z-30 w-64 flex flex-col"
             >
                 <!-- Logo -->
                 <div class="simbebas-sidebar-brand flex items-center gap-3 px-4 h-16 shrink-0">
@@ -41,7 +143,7 @@
                         <img src="{{ asset('images/logo-inspektorat.png') }}" alt="Logo Inspektorat Daerah" class="w-9 h-9 object-contain" />
                     </div>
                     <div class="min-w-0">
-                        <span class="font-semibold text-[15px] tracking-[-0.02em] block leading-none" style="color: #f8fafc; font-family: 'Inter', sans-serif;">KawalSPJ</span>
+                        <span class="font-semibold text-[15px] tracking-[-0.02em] block leading-none" style="color: #f8fafc; font-family: var(--app-font);">KawalSPJ</span>
                         <p class="text-[11px] leading-none mt-1 truncate" style="color: #94a3b8;">Inspektorat Daerah</p>
                     </div>
                 </div>
@@ -51,7 +153,7 @@
                     @php
                         $u = Auth::user();
                         $hasMasterMenu = $u->can('manage_opd') || $u->can('manage_sp2d') || $u->can('manage_review_guide');
-                        $hasSpjMenu = $u->can('upload_spj') || $u->can('propose_billing_recommendation') || $u->can('review_billing_recommendation') || $u->can('view_aklap_display');
+                        $hasSpjMenu = $u->hasRole('sekretaris') || $u->canAny(['upload_spj', 'review_spj']) || $u->can('propose_billing_recommendation') || $u->can('review_billing_recommendation') || $u->can('view_aklap_display');
                         $hasReportMenu = $u->can('view_reports') && $u->can('export_reports');
                         $hasAdminMenu = $u->can('manage_users') || $u->can('compile_spj') || $u->can('view_audit_trail');
                     @endphp
@@ -117,7 +219,7 @@
                     <div class="pt-4 pb-1">
                         <p class="nav-group-label px-3">SPJ &amp; Rekomendasi</p>
                     </div>
-                    @can('upload_spj')
+                    @if (auth()->user()->hasRole('sekretaris') || auth()->user()->canAny(['upload_spj', 'review_spj']))
                     <a href="{{ route('spj.upload') }}"
                         class="nav-link {{ request()->routeIs('spj.upload') ? 'nav-active' : '' }}">
                         <svg class="nav-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -125,11 +227,11 @@
                             <path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/>
                             <path d="m8 17 4-4 4 4"/>
                         </svg>
-                        <span>Upload SPJ</span>
+                        <span>{{ auth()->user()->hasRole('sekretaris') ? 'Lihat SPJ' : 'Upload SPJ' }}</span>
                     </a>
-                    @endcan
+                    @endif
 
-                    @if ($u->can('propose_billing_recommendation') || $u->can('review_billing_recommendation'))
+                    @if ($u->hasRole('sekretaris') || $u->can('propose_billing_recommendation') || $u->can('review_billing_recommendation'))
                     @php
                         $pendingBillingCount = $u->can('review_billing_recommendation')
                             ? \App\Models\BillingRecommendation::where('status', 'pending')->count()
@@ -259,7 +361,7 @@
                 <!-- Topbar -->
                 <header class="simbebas-topbar h-16 flex items-center justify-between px-4 lg:px-6 shrink-0">
                     <!-- Mobile hamburger -->
-                    <button @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none">
+                    <button aria-label="Menu utama" :aria-expanded="sidebarOpen.toString()" @click="sidebarOpen = !sidebarOpen" class="lg:hidden p-2 rounded-lg text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-colors focus:outline-none">
                         <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                         </svg>
@@ -276,7 +378,7 @@
                     <div class="flex items-center gap-2 shrink-0">
                         <x-dropdown align="right" width="56">
                             <x-slot name="trigger">
-                                <button class="flex items-center gap-2 px-2.5 py-1.5 rounded-[7px] text-sm transition-colors focus:outline-none" style="color: #24364a;">
+                                <button aria-label="Menu akun {{ Auth::user()->name }}" class="flex items-center gap-2 px-2.5 py-1.5 rounded-[7px] text-sm transition-colors focus:outline-none" style="color: #24364a;">
                                     <div class="w-7 h-7 rounded-full flex items-center justify-center" style="background: #e1e9f1;">
                                         <span class="text-xs font-bold" style="color: #1e3a5f;">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
                                     </div>
@@ -323,14 +425,6 @@
 
         {{-- Global SIMBEBAS Design System Unification (Identik dengan halaman login) --}}
         <style>
-            html, body.simbebas-app {
-                font-family: 'Inter', system-ui, -apple-system, sans-serif !important;
-                font-feature-settings: "cv02", "cv03", "cv04", "cv11";
-                background-color: #f4f6f9 !important;
-                color: #0f172a !important;
-                font-size: 14px;
-                -webkit-font-smoothing: antialiased;
-            }
             body.simbebas-app button,
             body.simbebas-app input,
             body.simbebas-app select,
@@ -342,76 +436,8 @@
             body.simbebas-app h2,
             body.simbebas-app h3,
             body.simbebas-app h4 {
-                font-family: 'Inter', system-ui, -apple-system, sans-serif;
+                font-family: var(--app-font);
                 letter-spacing: -0.02em;
-            }
-
-            /* Sidebar — Executive Midnight Slate (#0F172A) + Royal Blue Accent */
-            .simbebas-sidebar {
-                background: #0f172a !important;
-                border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
-            }
-            .simbebas-sidebar-brand {
-                border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            }
-            .simbebas-sidebar-logo {
-                width: 38px;
-                height: 38px;
-                border-radius: 8px;
-                background: transparent;
-                box-shadow: none;
-            }
-            .simbebas-sidebar .nav-group-label {
-                font-size: 10px !important;
-                font-weight: 600 !important;
-                text-transform: uppercase;
-                letter-spacing: 0.08em !important;
-                color: #64748b !important;
-            }
-            .simbebas-sidebar .nav-link {
-                display: flex;
-                align-items: center;
-                gap: 0.7rem;
-                color: #94a3b8 !important;
-                border-radius: 0.5rem !important;
-                font-size: 13px !important;
-                font-weight: 500 !important;
-                padding: 0.55rem 0.75rem !important;
-                border-left: 0 !important;
-                transition: background-color 150ms ease, color 150ms ease;
-            }
-            .simbebas-sidebar .nav-link:hover {
-                background: rgba(255, 255, 255, 0.05) !important;
-                color: #f8fafc !important;
-            }
-            .simbebas-sidebar .nav-link.nav-active {
-                background: rgba(37, 99, 235, 0.16) !important;
-                color: #ffffff !important;
-                font-weight: 600 !important;
-                box-shadow: inset 0 0 0 1px rgba(96, 165, 250, 0.24) !important;
-            }
-            .simbebas-sidebar .nav-link .nav-icon {
-                width: 18px !important;
-                height: 18px !important;
-                color: #64748b;
-                transition: color 150ms ease;
-            }
-            .simbebas-sidebar .nav-link:hover .nav-icon {
-                color: #cbd5e1;
-            }
-            .simbebas-sidebar .nav-link.nav-active .nav-icon {
-                color: #60a5fa;
-            }
-            .simbebas-sidebar .nav-profile-link {
-                display: flex;
-                align-items: center;
-                gap: 0.65rem;
-                padding: 0.5rem 0.65rem;
-                border-radius: 0.5rem;
-                transition: background-color 150ms ease;
-            }
-            .simbebas-sidebar .nav-profile-link:hover {
-                background: rgba(255, 255, 255, 0.06);
             }
 
             /* Topbar SIMBEBAS */
@@ -571,6 +597,120 @@
                 border: 1px solid #e6ebf0 !important;
                 border-radius: 13px !important;
                 box-shadow: 0 8px 28px rgba(30, 58, 95, 0.05) !important;
+            }
+        </style>
+
+        <style media="screen">
+            .simbebas-app {
+                --ui-ink: #163b65;
+                --ui-blue: #1d4ed8;
+                --ui-line: #dce5ef;
+                --ui-shadow: 0 2px 5px rgb(22 59 101 / 5%);
+            }
+            .simbebas-topbar {
+                height: auto;
+                min-height: 68px;
+                padding-block: 10px;
+                gap: 12px;
+            }
+            .simbebas-topbar > .flex-1 { min-width: 0; margin-left: 0; overflow-wrap: anywhere; }
+            .simbebas-topbar :is(.page-title, .simbebas-page-title) { font-size: 22px !important; font-weight: 700 !important; }
+            .simbebas-topbar p { color: #52647a !important; font-size: 13px !important; }
+            .simbebas-topbar button > span {
+                max-width: 16vw;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .simbebas-topbar button:hover { background-color: #eff6ff; }
+            body.simbebas-app :is(.card, .stat-card, .sp2d-kpi-card, .opdlist-kpi-card, .rc-kpi-card, .usr-kpi-card) {
+                border-color: var(--ui-line) !important;
+                box-shadow: var(--ui-shadow) !important;
+            }
+            body.simbebas-app main :is(.opd-hero, .sp2d-hero, .usr-hero, .at-hero, .ctk-hero, .rc-hero) {
+                background: linear-gradient(112deg, #122f52, #1d4976) !important;
+                border-bottom-color: #85b5ed !important;
+                box-shadow: var(--ui-shadow) !important;
+            }
+            body.simbebas-app :is(.btn-primary, .btn-secondary, .btn-danger, .btn-success, .sw-btn, .simbebas-btn-primary, .simbebas-btn-secondary, .simbebas-btn-sage) {
+                min-height: 40px;
+                border-radius: 9px !important;
+                font-size: 14px !important;
+                font-weight: 600;
+                transition: background-color 150ms, border-color 150ms;
+            }
+            body.simbebas-app .btn-sm { min-height: 34px; }
+            body.simbebas-app .btn-primary { background: var(--ui-blue) !important; }
+            body.simbebas-app .btn-success { background: #047857 !important; }
+            body.simbebas-app .btn-success:hover { background: #065f46 !important; }
+            .simbebas-app :is(button, input, select, textarea, a, [tabindex]):focus-visible {
+                outline: 3px solid #2563eb !important;
+                outline-offset: 2px;
+            }
+            .simbebas-sidebar :is(a, button):focus-visible { outline-color: #bfdbfe !important; }
+            .simbebas-app :disabled { cursor: not-allowed; }
+            body.simbebas-app :is(.form-label, .spj-filter-label, .opdlist-filter-label, .sp2d-filter-label) {
+                color: #40546d !important;
+                font-size: 13px !important;
+                font-weight: 600 !important;
+                letter-spacing: 0.015em;
+            }
+            body.simbebas-app :is(.form-input, .form-select, .spj-filter-select, .spj-search-input, .opdlist-select, .opdlist-search-input) {
+                min-height: 40px;
+                min-width: 0;
+                font-size: 14px !important;
+                border-radius: 9px !important;
+            }
+            .simbebas-app .table-container { max-width: 100%; overflow-x: auto; scrollbar-color: #94a3b8 #f1f5f9; }
+            body.simbebas-app :is(.table, .sw-table, .simbebas-table) thead th {
+                background: #eef4fa !important;
+                color: #40546d !important;
+                font-size: 12px !important;
+                font-weight: 600 !important;
+                letter-spacing: .035em !important;
+            }
+            .simbebas-app :is(.table, .sw-table, .simbebas-table) tbody {
+                font-variant-numeric: tabular-nums;
+                font-weight: 500;
+            }
+            body.simbebas-app :is(.table, .sw-table, .simbebas-table) tbody td { font-size: 14px; }
+            .simbebas-app :is(.billing-filters, .simbebas-scope) label:not(.text-xs) {
+                font-size: 13px;
+                font-weight: 600;
+            }
+            .simbebas-app .rc-filter-label { font-size: 13px; font-weight: 600; }
+            .simbebas-app :is(.rc-kpi-val, .spj-stats dd, .stat-value) { font-size: 26px; font-weight: 700; }
+            .simbebas-app :is(.sw-kpi-card, .spj-stats, .rc-kpi-card) { min-width: 0; }
+            body.simbebas-app .table tbody tr:is(:hover, :focus-within) { background: #eff6ff !important; }
+            .simbebas-app .badge { font-size: 12px; line-height: 1.5; padding-block: 3px; }
+            .simbebas-app :is(.alert-error, .alert-info, .alert-warning, .alert-success) {
+                border-inline-start-width: 4px;
+                overflow-wrap: anywhere;
+                font-size: 14px;
+            }
+            .simbebas-app nav[aria-label="Pagination Navigation"] :is(a, span[aria-current]) {
+                font-variant-numeric: tabular-nums;
+                min-height: 36px;
+            }
+            @media (max-width: 639px) {
+                .simbebas-topbar { padding-inline: 10px; gap: 6px; align-items: flex-start; }
+                .simbebas-topbar :is(.page-title, .simbebas-page-title) { font-size: 18px !important; }
+                .simbebas-topbar p { font-size: 12px !important; }
+                .simbebas-topbar button { min-width: 42px; min-height: 42px; }
+                .simbebas-topbar > .flex-1 > .flex, .simbebas-app .card-header { flex-wrap: wrap; gap: 8px; }
+                .simbebas-app main :is(.usr-hero-inner, .sp2d-hero-inner, .opd-hero-inner, .usr-filter-bar) {
+                    flex-wrap: wrap;
+                    gap: 12px;
+                }
+                body.simbebas-app main :is(input:not([type=checkbox],[type=radio],[type=file]), select, textarea) {
+                    font-size: 16px !important;
+                }
+                .simbebas-app .table :is(td, th) { padding-inline: 12px; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .simbebas-app :is(.nav-link, .sw-kpi-card, .btn-primary, .btn-secondary) {
+                    transition: none;
+                }
             }
         </style>
 

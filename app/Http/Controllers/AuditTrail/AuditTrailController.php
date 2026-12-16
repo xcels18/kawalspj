@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\AuditTrail;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\TrackUserActivity;
 use App\Models\ActivityLog;
 use App\Models\User;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ class AuditTrailController extends Controller
         'spj' => 'SPJ',
         'review_guide' => 'Panduan Reviu',
         'spj_compile' => 'Compile SPJ',
+        'billing_recommendation' => 'Rekomendasi Tagihan',
     ];
 
     private array $actionLabels = [
@@ -68,20 +70,27 @@ class AuditTrailController extends Controller
         }
 
         if ($dateFrom !== '') {
-            $query->whereDate('created_at', '>=', $dateFrom);
+            $query->where('created_at', '>=', $dateFrom . ' 00:00:00');
         }
 
         if ($dateTo !== '') {
-            $query->whereDate('created_at', '<=', $dateTo);
+            $query->where('created_at', '<=', $dateTo . ' 23:59:59');
         }
 
         $logs = $query->paginate(25)->withQueryString();
 
         $users = User::orderBy('name')->get(['id', 'name', 'email']);
 
+        $onlineUsers = User::with(['opd:id,nama', 'roles:id,name'])
+            ->where('last_seen_at', '>=', now()->subMinutes(TrackUserActivity::ONLINE_THRESHOLD_MINUTES))
+            ->orderByDesc('last_seen_at')
+            ->get(['id', 'name', 'email', 'opd_id', 'role', 'last_seen_at']);
+
         return view('audit-trail.index', [
             'logs' => $logs,
             'users' => $users,
+            'onlineUsers' => $onlineUsers,
+            'onlineThresholdMinutes' => TrackUserActivity::ONLINE_THRESHOLD_MINUTES,
             'moduleLabels' => $this->moduleLabels,
             'actionLabels' => $this->actionLabels,
             'search' => $search,

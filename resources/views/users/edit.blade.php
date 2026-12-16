@@ -44,6 +44,26 @@
                         </div>
                     </div>
 
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div>
+                            <label for="jabatan" class="form-label">Jabatan <span class="text-xs text-slate-400 font-normal">(untuk Irban, tampil sebagai nama wilayah)</span></label>
+                            <input type="text" name="jabatan" id="jabatan" value="{{ old('jabatan', $user->jabatan) }}"
+                                class="form-input" placeholder="Contoh: Irban Wilayah I" maxlength="255">
+                            @error('jabatan')
+                                <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="nip" class="form-label">NIP <span class="text-xs text-slate-400 font-normal">(opsional, tampil pada tanda tangan Inspektur)</span></label>
+                            <input type="text" name="nip" id="nip" value="{{ old('nip', $user->nip) }}"
+                                class="form-input" placeholder="Contoh: 19780512 200501 1 001" maxlength="50">
+                            @error('nip')
+                                <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+
                     <div>
                         <label for="password" class="form-label">Password Baru</label>
                         <input type="password" name="password" id="password"
@@ -61,7 +81,9 @@
                                     'admin' => ['label' => 'Admin', 'desc' => 'Akses penuh seluruh OPD', 'ring' => 'peer-checked:ring-purple-400 peer-checked:bg-purple-50 peer-checked:border-purple-300', 'dot' => 'text-purple-600'],
                                     'irban' => ['label' => 'Irban', 'desc' => 'Terbatas pada wilayah kerja', 'ring' => 'peer-checked:ring-blue-400 peer-checked:bg-blue-50 peer-checked:border-blue-300', 'dot' => 'text-blue-600'],
                                     'operator_irban' => ['label' => 'Operator Irban', 'desc' => 'Hanya upload SPJ, menginduk ke Irban tertentu', 'ring' => 'peer-checked:ring-indigo-400 peer-checked:bg-indigo-50 peer-checked:border-indigo-300', 'dot' => 'text-indigo-600'],
+                                    'sekretaris' => ['label' => 'Sekretaris', 'desc' => 'Lihat seluruh OPD dan cetak laporan', 'ring' => 'peer-checked:ring-blue-400 peer-checked:bg-blue-50 peer-checked:border-blue-300', 'dot' => 'text-blue-600'],
                                     'inspektur' => ['label' => 'Inspektur', 'desc' => 'Akses penuh seluruh OPD', 'ring' => 'peer-checked:ring-emerald-400 peer-checked:bg-emerald-50 peer-checked:border-emerald-300', 'dot' => 'text-emerald-600'],
+                                    'aklap' => ['label' => 'AKLAP BPKAD', 'desc' => 'Layar TV Klasemen Rekomendasi', 'ring' => 'peer-checked:ring-amber-400 peer-checked:bg-amber-50 peer-checked:border-amber-300', 'dot' => 'text-amber-600'],
                                 ];
                             @endphp
                             @foreach ($roleOptions as $value => $opt)
@@ -141,6 +163,10 @@
                     <div class="flex gap-3">
                         <span class="badge-indigo shrink-0">Operator Irban</span>
                         <p class="text-slate-500 text-xs leading-relaxed">Hanya bertugas mengunggah SPJ (tanpa hak mereviu), mengikuti wilayah kerja Irban induk yang dipilih.</p>
+                    </div>
+                    <div class="flex gap-3">
+                        <span class="badge-blue shrink-0">Sekretaris</span>
+                        <p class="text-slate-500 text-xs leading-relaxed">Melihat SPJ dan rekomendasi seluruh OPD serta mencetak laporan. Tidak dapat mengunggah, mereviu, mengajukan, atau menerbitkan diskresi.</p>
                     </div>
                     <div class="flex gap-3">
                         <span class="badge-green shrink-0">Inspektur</span>

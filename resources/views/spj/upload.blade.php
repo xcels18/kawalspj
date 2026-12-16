@@ -2,18 +2,19 @@
     <x-slot name="header">
         <div class="flex items-center justify-between w-full">
             <div>
-                <h1 class="page-title">Upload &amp; Reviu SPJ</h1>
+                <h1 class="page-title">{{ auth()->user()->hasRole('sekretaris') ? 'Lihat SPJ' : 'Upload & Reviu SPJ' }}</h1>
                 <p class="text-sm text-slate-500 mt-0.5">
                     @if (($mode ?? 'sp2d_list') === 'opd_list')
                         Pilih OPD untuk melihat detail SP2D
                     @else
-                        Upload Surat Pertanggungjawaban &amp; catatan reviu per SP2D
+                        {{ auth()->user()->hasRole('sekretaris') ? 'Lihat bukti dan catatan reviu per SP2D' : 'Upload Surat Pertanggungjawaban & catatan reviu per SP2D' }}
                     @endif
                 </p>
             </div>
         </div>
     </x-slot>
 
+    @include('layouts.overview-styles')
     <div class="py-5">
         <div class="w-full px-4 sm:px-6 lg:px-8">
             @if (session('success'))
@@ -42,104 +43,6 @@
             @if (($mode ?? 'sp2d_list') === 'opd_list')
                 {{-- ================= TAHAP 1: RINGKASAN PER OPD ================= --}}
                 <style>
-                    .opdlist-hero {
-                        background: #ffffff;
-                        border: 1px solid #dadce0;
-                        border-radius: 0.75rem;
-                        padding: 1.25rem 1.5rem;
-                        margin-bottom: 1.5rem;
-                        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.08);
-                        color: #0f172a;
-                    }
-                    .opdlist-hero-title-block {
-                        border-left: 3px solid #1d4ed8;
-                        padding-left: 1rem;
-                    }
-                    .opdlist-hero-row {
-                        display: flex;
-                        flex-direction: column;
-                        gap: 1.25rem;
-                    }
-                    .opdlist-hero-stats {
-                        display: grid;
-                        grid-template-columns: repeat(2, minmax(0, 1fr));
-                        gap: 0.75rem 1.25rem;
-                        flex-shrink: 0;
-                        font-variant-numeric: tabular-nums;
-                    }
-                    @media (min-width: 640px) {
-                        .opdlist-hero-stats {
-                            grid-template-columns: repeat(4, auto);
-                            gap: 0.5rem 1.5rem;
-                        }
-                    }
-                    @media (min-width: 1024px) {
-                        .opdlist-hero-row {
-                            flex-direction: row;
-                            align-items: center;
-                            justify-content: space-between;
-                        }
-                        .opdlist-hero-stats {
-                            border-left: 1px solid #e2e8f0;
-                            padding-left: 1.5rem;
-                        }
-                    }
-                    .opdlist-hero-inner {
-                        position: relative;
-                        z-index: 2;
-                        display: flex;
-                        flex-wrap: wrap;
-                        align-items: center;
-                        justify-content: space-between;
-                        gap: 1.25rem;
-                    }
-                    .opdlist-hero-icon {
-                        width: 3.25rem;
-                        height: 3.25rem;
-                        border-radius: 0.95rem;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        color: #dfb45f;
-                        flex-shrink: 0;
-                        background: linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.05));
-                        border: 1px solid rgba(223,180,95,0.38);
-                    }
-                    .opdlist-kpi-grid {
-                        display: grid;
-                        grid-template-columns: 1fr;
-                        gap: 1rem;
-                        margin-bottom: 1.5rem;
-                    }
-                    .opdlist-kpi-card {
-                        position: relative;
-                        overflow: hidden;
-                        background: #ffffff;
-                        border: 1px solid #e6ecf5;
-                        border-radius: 1.125rem;
-                        padding: 1.25rem;
-                        box-shadow: 0 2px 6px rgba(16, 26, 41, 0.04);
-                        transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-                    }
-                    .opdlist-kpi-card:hover {
-                        transform: translateY(-2px);
-                        box-shadow: 0 12px 24px -8px rgba(16, 26, 41, 0.1);
-                        border-color: #c9d7e9;
-                    }
-                    .opdlist-kpi-accent {
-                        position: absolute;
-                        top: 0;
-                        left: 0;
-                        right: 0;
-                        height: 3px;
-                    }
-                    .opdlist-kpi-val {
-                        font-size: 1.625rem;
-                        line-height: 1.2;
-                        font-weight: 800;
-                        margin-top: 0.35rem;
-                        font-variant-numeric: tabular-nums;
-                    }
                     .opdlist-table th,
                     .opdlist-table td {
                         padding: 0.75rem 0.625rem !important;
@@ -210,10 +113,16 @@
                         border-radius: 0.65rem;
                         color: #334155;
                     }
-                    @media (min-width: 768px) {
-                        .opdlist-kpi-grid {
-                            grid-template-columns: repeat(3, minmax(0, 1fr));
-                        }
+                    .directory-heading { font-size: 17px; font-weight: 700; padding: 16px 20px; }
+                    .opd-directory .opdlist-filter-label { text-transform: none; }
+                    .opd-directory .opdlist-filter-bar { background: #f8fafc; padding: 14px 20px; }
+                    .opd-directory .opdlist-table .text-center { text-align: center; }
+                    .opd-directory .opdlist-table .text-right { text-align: right; }
+                    .opd-directory .opdlist-table th { white-space: normal; }
+                    .opd-directory .opdlist-table .opd-name-col { min-width: 190px; overflow-wrap: anywhere; }
+                    .opd-directory .opd-record td:nth-child(10) { min-width: 112px; }
+                    .opd-directory .btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+                    @container (min-width: 700px) {
                         .opdlist-filter-row {
                             grid-template-columns: minmax(220px, 2fr) auto;
                         }
@@ -221,10 +130,38 @@
                             grid-template-columns: minmax(200px, 1.5fr) minmax(220px, 2fr) auto;
                         }
                     }
+                    @container (max-width: 1030px) {
+                        .opd-directory :is(table, thead, thead tr, tbody) { display: block; }
+                        .opd-directory thead th:not([aria-sort]) { display: none; }
+                        .opd-directory thead th[aria-sort] { display: block; width: 100%; text-align: right; }
+                        .opd-directory th[aria-sort] a::before { content: 'Urutkan berdasarkan'; text-transform: none; font-weight: 500; }
+                        .opd-record { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; padding: 16px; border-bottom: 1px solid #dce5ef; }
+                        body.simbebas-app .opd-directory .opd-record td {
+                            display: block; min-width: 0; max-width: none; padding: 0 !important;
+                            border: 0 !important; text-align: left; white-space: normal; overflow-wrap: anywhere;
+                        }
+                        .opd-record td:not(.opd-name-col):not(:last-child)::before {
+                            content: attr(data-label); display: block; font-weight: 500; color: #52647a; font-size: 12px; margin-bottom: 4px;
+                        }
+                        .opd-record .opd-name-col { grid-column: 1 / 4; grid-row: 1; }
+                        .opd-record td:last-child { grid-column: 4; grid-row: 1; justify-self: end; }
+                        .opd-record td:nth-child(4) { grid-column: span 2; }
+                        .opd-record td:nth-child(10) { grid-column: span 3; }
+                        .opd-record .btn-primary { min-height: 40px; }
+                    }
+                    @container (max-width: 530px) {
+                        .opd-record { grid-template-columns: repeat(2, minmax(0,1fr)); }
+                        .opd-record .opd-name-col, .opd-record td:nth-child(10) { grid-column: 1 / -1; }
+                        .opd-record td:last-child { grid-area: auto; justify-self: stretch; }
+                        .opd-record .btn-primary, .opdlist-filter-row .btn-primary { width: 100%; }
+                        .opd-directory .opdlist-filter-bar { padding: 14px; }
+                    }
                 </style>
 
                 {{-- Hero Banner (Seragam dengan Dashboard & Rekap Capaian) --}}
                 @php
+                    $ulTotalOpd = $opdSummaries->count();
+                    $ulTotalSp2d = $opdSummaries->sum('total_sp2d');
                     $ulTotalAkun = $opdSummaries->sum('total_akun');
                     $ulAkunDenganBukti = $opdSummaries->sum('akun_dengan_bukti');
                     $ulCapaianAktual = $ulTotalAkun > 0 ? round(($ulAkunDenganBukti / $ulTotalAkun) * 100, 1) : 0;
@@ -238,58 +175,37 @@
                     $ulPctBlmDinilai = $ulTotalNilaiAkun > 0 ? round(($ulAngBlmDinilai / $ulTotalNilaiAkun) * 100, 1) : 0;
                     $ulPctBlmBukti = $ulTotalNilaiAkun > 0 ? round(($ulAngBlmBukti / $ulTotalNilaiAkun) * 100, 1) : 0;
                 @endphp
-                <div class="opdlist-hero">
-                    <div class="opdlist-hero-row">
-                        <div class="min-w-0 opdlist-hero-title-block">
-                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-                                style="background: #eff6ff; color: #1d4ed8;">
-                                Monitoring &amp; Reviu SPJ
-                            </span>
-                            <h2 class="text-xl sm:text-2xl font-bold tracking-tight mt-2" style="color: #0f172a;">
-                                Ringkasan Kelengkapan SPJ per OPD
-                            </h2>
-                            <div class="flex flex-wrap items-center gap-1.5 mt-2 text-xs" style="font-variant-numeric: tabular-nums;">
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600"><strong class="text-slate-900">{{ number_format($opdSummaries->count(), 0, ',', '.') }}</strong> OPD</span>
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600"><strong class="text-slate-900">{{ number_format($totalSp2dSemua, 0, ',', '.') }}</strong> SP2D</span>
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600"><strong class="text-slate-900">{{ number_format($ulTotalAkun, 0, ',', '.') }}</strong> Akun Belanja</span>
-                                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800">Capaian Bukti <strong class="text-emerald-700">{{ number_format($ulCapaianAktual, 1) }}%</strong></span>
+                <section class="spj-overview" aria-label="Kelengkapan SPJ seluruh OPD">
+                    <header class="spj-banner">
+                        <div class="spj-identity">
+                            <div class="spj-context"><span class="spj-short-name">Monitoring SPJ</span></div>
+                            <h2>Kelengkapan SPJ per OPD</h2>
+                            <div class="spj-meta">
+                                <span>{{ number_format($ulTotalOpd, 0, ',', '.') }} OPD</span>
+                                <span>{{ number_format($ulTotalSp2d, 0, ',', '.') }} SP2D</span>
+                                <span>{{ number_format($ulTotalAkun, 0, ',', '.') }} akun belanja</span>
                             </div>
                         </div>
-
-                        <div class="opdlist-hero-stats">
-                            <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Lengkap</div>
-                                <div class="text-lg font-bold leading-tight mt-0.5" style="color: #047857;">{{ $ulPctLengkap }}%</div>
-                                <div class="text-[11px] text-slate-700 whitespace-nowrap">Rp {{ number_format($opdSummaries->sum('anggaran_lengkap'), 0, ',', '.') }}</div>
+                        <div class="spj-progress">
+                            <div class="spj-dial" style="--done: {{ $ulCapaianAktual }}%">
+                                <strong>{{ $ulTotalAkun > 0 ? $ulCapaianAktual . '%' : '–' }}</strong>
                             </div>
-
                             <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Tdk Lengkap</div>
-                                <div class="text-lg font-bold leading-tight mt-0.5" style="color: #b45309;">{{ $ulPctPerbaikan }}%</div>
-                                <div class="text-[11px] text-slate-700 whitespace-nowrap">Rp {{ number_format($opdSummaries->sum('anggaran_perlu_perbaikan'), 0, ',', '.') }}</div>
-                            </div>
-
-                            <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Blm Dinilai</div>
-                                <div class="text-lg font-bold leading-tight mt-0.5 text-slate-600">{{ $ulPctBlmDinilai }}%</div>
-                                <div class="text-[11px] text-slate-700 whitespace-nowrap">Rp {{ number_format($opdSummaries->sum('anggaran_belum_dinilai'), 0, ',', '.') }}</div>
-                            </div>
-
-                            <div>
-                                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Tdk Ada Bukti</div>
-                                <div class="text-lg font-bold leading-tight mt-0.5" style="color: #be123c;">{{ $ulPctBlmBukti }}%</div>
-                                <div class="text-[11px] text-slate-700 whitespace-nowrap">Rp {{ number_format($opdSummaries->sum('anggaran_tidak_ada_bukti'), 0, ',', '.') }}</div>
-                            </div>
-
-                            <div style="grid-column: 1 / -1; text-align: right; font-size: 10px; color: #64748b; margin-top: 2px;">
-                                * Persentase dihitung berdasarkan nilai anggaran
+                                <h3>Capaian bukti</h3>
+                                <p>{{ number_format($ulAkunDenganBukti, 0, ',', '.') }} dari {{ number_format($ulTotalAkun, 0, ',', '.') }} akun</p>
                             </div>
                         </div>
-                    </div>
-                </div>
+                    </header>
+                    @include('layouts.budget-metrics', ['metrics' => [
+                            ['Lengkap', $ulPctLengkap, $ulAngLengkap, 'green'],
+                            ['Tidak lengkap', $ulPctPerbaikan, $ulAngPerbaikan, 'amber'],
+                            ['Belum dinilai', $ulPctBlmDinilai, $ulAngBlmDinilai, 'slate'],
+                            ['Tidak ada bukti', $ulPctBlmBukti, $ulAngBlmBukti, 'rose'],
+                        ]])
+                </section>
 
-                {{-- 3 Bento KPI Cards --}}
-                <div class="card overflow-hidden shadow-card-md" style="border-color: #e6ecf5;">
+                <div class="spj-ledger opd-directory">
+                    <h2 class="directory-heading">Daftar OPD</h2>
                     {{-- Filter Toolbar --}}
                     <form method="GET" action="{{ route('spj.upload') }}" class="opdlist-filter-bar">
                         @if ($sortDirection)
@@ -298,8 +214,8 @@
                         <div class="opdlist-filter-row {{ $showIrbanFilter ? 'has-irban' : '' }}">
                             @if ($showIrbanFilter)
                                 <div>
-                                    <label class="opdlist-filter-label">Wilayah Irban</label>
-                                    <select name="irban_id" aria-label="Filter Irban" class="opdlist-select" onchange="this.form.submit()">
+                                    <label for="opd_irban" class="opdlist-filter-label">Wilayah Irban</label>
+                                    <select id="opd_irban" name="irban_id" aria-label="Filter Irban" class="opdlist-select" onchange="this.form.submit()">
                                         <option value="">Semua Irban</option>
                                         @foreach ($irbanUsers as $irban)
                                             <option value="{{ $irban->id }}" {{ (string) request('irban_id') === (string) $irban->id ? 'selected' : '' }}>{{ $irban->jabatan ?: $irban->name }}</option>
@@ -308,12 +224,12 @@
                                 </div>
                             @endif
                             <div>
-                                <label class="opdlist-filter-label">Cari Nama OPD</label>
+                                <label for="opd_name" class="opdlist-filter-label">Cari nama OPD</label>
                                 <div class="opdlist-search-wrap">
                                     <span class="opdlist-search-icon">
                                         <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
                                     </span>
-                                    <input type="text" name="search" value="{{ request('search') }}" placeholder="Ketik nama OPD..."
+                                    <input id="opd_name" type="text" name="search" value="{{ request('search') }}" placeholder="Ketik nama OPD..."
                                         class="opdlist-search-input">
                                 </div>
                             </div>
@@ -344,8 +260,8 @@
                                     <th class="text-center" title="Total Akun Belanja">Akun</th>
                                     <th class="text-center" title="Bukti Lengkap">Lengkap</th>
                                     <th class="text-center" title="Perlu Perbaikan">Perbaikan</th>
-                                    <th class="text-center" title="Belum Dinilai">Blm Dinilai</th>
-                                    <th class="text-center" title="Tidak Ada Bukti">Tdk Ada Bukti</th>
+                                    <th class="text-center" title="Belum Dinilai">Belum dinilai</th>
+                                    <th class="text-center" title="Tidak Ada Bukti">Tanpa bukti</th>
                                     <th class="w-36" aria-sort="{{ $sortDirection === 'desc' ? 'descending' : ($sortDirection === 'asc' ? 'ascending' : 'none') }}">
                                         <a href="{{ route('spj.upload', array_merge(request()->except('page'), ['sort_kelengkapan' => $sortDirection === 'desc' ? 'asc' : 'desc'])) }}"
                                             class="inline-flex items-center gap-1.5 hover:text-brand-700"
@@ -365,9 +281,9 @@
                                         $pctText = $pct >= 80 ? 'text-emerald-700' : ($pct >= 40 ? 'text-amber-700' : 'text-red-600');
                                         $initial = mb_strtoupper(mb_substr($item->opd->nama_opd, 0, 1));
                                     @endphp
-                                    <tr>
-                                        <td class="text-center font-medium text-slate-500">{{ $index + 1 }}</td>
-                                        <td class="opd-name-col">
+                                    <tr class="opd-record">
+                                        <td data-label="No" class="text-center font-medium text-slate-500">{{ $index + 1 }}</td>
+                                        <td data-label="OPD" class="opd-name-col">
                                             <div class="flex items-center gap-2.5">
                                                 <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-brand-700 to-brand-900 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-sm">
                                                     {{ $initial }}
@@ -380,19 +296,20 @@
                                                 </div>
                                             </div>
                                         </td>
-                                        <td class="text-center text-slate-600">{{ $item->total_sp2d }}</td>
-                                        <td class="text-right font-medium text-slate-900 whitespace-nowrap">Rp {{ number_format($item->total_anggaran, 0, ',', '.') }}</td>
-                                        <td class="text-center font-semibold text-slate-700">{{ $item->total_akun }}</td>
-                                        <td class="text-center">
+                                        <td data-label="SP2D" class="text-center text-slate-600">{{ $item->total_sp2d }}</td>
+                                        <td data-label="Total anggaran" class="text-right font-medium text-slate-900 whitespace-nowrap">Rp {{ number_format($item->total_anggaran, 0, ',', '.') }}</td>
+                                        <td data-label="Akun" class="text-center font-semibold text-slate-700">{{ $item->total_akun }}</td>
+                                        <td data-label="Lengkap" class="text-center">
                                             <span class="inline-flex items-center justify-center min-w-[2rem] px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700">
                                                 {{ $item->akun_lengkap }}
                                             </span>
                                         </td>
-                                        <td class="text-center">
+                                        <td data-label="Perbaikan" class="text-center">
                                             @if ($canInspectAccounts && $item->akun_perlu_perbaikan > 0)
                                                 <button type="button"
                                                     @click="openModal('{{ route('reports.rekap-capaian.accounts', ['opd' => $item->opd->id, 'status' => 'perlu_perbaikan']) }}')"
-                                                    class="inline-flex items-center justify-center min-w-[2.25rem] px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 hover:ring-2 hover:ring-amber-300 transition cursor-pointer"
+                                                    class="account-trigger inline-flex items-center justify-center min-w-[2.25rem] px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 hover:bg-amber-100 hover:ring-2 hover:ring-amber-300 transition cursor-pointer"
+                                                    aria-label="{{ $item->akun_perlu_perbaikan }} akun Perlu Perbaikan — {{ $item->opd->nama_opd }}"
                                                     title="Klik untuk melihat rincian akun Perlu Perbaikan">
                                                     {{ $item->akun_perlu_perbaikan }}
                                                 </button>
@@ -402,11 +319,12 @@
                                                 </span>
                                             @endif
                                         </td>
-                                        <td class="text-center">
+                                        <td data-label="Belum dinilai" class="text-center">
                                             @if ($canInspectAccounts && $item->akun_belum_dinilai > 0)
                                                 <button type="button"
                                                     @click="openModal('{{ route('reports.rekap-capaian.accounts', ['opd' => $item->opd->id, 'status' => 'belum_dinilai']) }}')"
-                                                    class="inline-flex items-center justify-center min-w-[2.25rem] px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 hover:ring-2 hover:ring-slate-300 transition cursor-pointer"
+                                                    class="account-trigger inline-flex items-center justify-center min-w-[2.25rem] px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 hover:ring-2 hover:ring-slate-300 transition cursor-pointer"
+                                                    aria-label="{{ $item->akun_belum_dinilai }} akun Belum Dinilai — {{ $item->opd->nama_opd }}"
                                                     title="Klik untuk melihat rincian akun Belum Dinilai">
                                                     {{ $item->akun_belum_dinilai }}
                                                 </button>
@@ -416,11 +334,12 @@
                                                 </span>
                                             @endif
                                         </td>
-                                        <td class="text-center">
+                                        <td data-label="Tanpa bukti" class="text-center">
                                             @if ($canInspectAccounts && $item->akun_tidak_ada_bukti > 0)
                                                 <button type="button"
                                                     @click="openModal('{{ route('reports.rekap-capaian.accounts', ['opd' => $item->opd->id, 'status' => 'tidak_ada_bukti']) }}')"
-                                                    class="inline-flex items-center justify-center min-w-[2.25rem] px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 hover:ring-2 hover:ring-red-300 transition cursor-pointer"
+                                                    class="account-trigger inline-flex items-center justify-center min-w-[2.25rem] px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-50 text-red-700 hover:bg-red-100 hover:ring-2 hover:ring-red-300 transition cursor-pointer"
+                                                    aria-label="{{ $item->akun_tidak_ada_bukti }} akun Tidak Ada Bukti — {{ $item->opd->nama_opd }}"
                                                     title="Klik untuk melihat rincian akun Tidak Ada Bukti">
                                                     {{ $item->akun_tidak_ada_bukti }}
                                                 </button>
@@ -430,7 +349,7 @@
                                                 </span>
                                             @endif
                                         </td>
-                                        <td>
+                                        <td data-label="Capaian">
                                             <div class="flex items-center gap-2">
                                                 <div class="flex-1 h-2.5 rounded-full bg-slate-100 overflow-hidden shadow-inner">
                                                     <div class="h-full rounded-full bg-gradient-to-r {{ $barGradient }}" style="width: {{ $pct }}%"></div>
@@ -438,7 +357,7 @@
                                                 <span class="text-xs font-bold {{ $pctText }} w-12 text-right">{{ $pct }}%</span>
                                             </div>
                                         </td>
-                                        <td class="text-center">
+                                        <td data-label="Aksi" class="text-center">
                                             <a href="{{ route('spj.upload', array_merge(['opd_id' => $item->opd->id], $showIrbanFilter && request()->filled('irban_id') ? ['irban_id' => request('irban_id')] : [])) }}" class="btn-primary btn-sm whitespace-nowrap">
                                                 Detail
                                                 <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
@@ -458,163 +377,7 @@
                     </div>
 
                     @if ($canInspectAccounts)
-                        {{-- Modal Rincian Akun Belanja --}}
-                        <div x-show="open"
-                            x-transition:enter="transition ease-out duration-200"
-                            x-transition:enter-start="opacity-0"
-                            x-transition:enter-end="opacity-100"
-                            x-transition:leave="transition ease-in duration-150"
-                            x-transition:leave-start="opacity-100"
-                            x-transition:leave-end="opacity-0"
-                            @keydown.escape.window="closeModal()"
-                            class="fixed inset-0 z-50 flex items-center justify-center p-4"
-                            style="display: none; background-color: rgba(15, 23, 42, 0.65); backdrop-filter: blur(3px);">
-                            <div @click.outside="closeModal()"
-                                class="bg-white rounded-2xl shadow-2xl w-full max-w-5xl flex flex-col overflow-hidden"
-                                style="max-height: 86vh; border: 1px solid rgba(15, 45, 52, 0.15);">
-
-                                <div class="px-6 py-5 flex items-start justify-between gap-4 shrink-0"
-                                    style="background: linear-gradient(135deg, #101a29 0%, #1b2b42 60%, #243957 100%); border-bottom: 3px solid #dfb45f;">
-                                    <div class="flex items-start gap-3.5 min-w-0">
-                                        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 mt-0.5"
-                                            style="background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18);">
-                                            <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                            </svg>
-                                        </div>
-                                        <div class="min-w-0">
-                                            <div class="flex items-center gap-2 flex-wrap">
-                                                <span class="text-[10px] font-bold uppercase tracking-widest" style="color: #9dd4d8;">Rincian Akun Belanja</span>
-                                                <span style="color: rgba(255,255,255,0.35);">&bull;</span>
-                                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold"
-                                                    :style="statusHeaderBadgeStyle(data?.status)"
-                                                    x-text="data?.status_label || 'Memuat...'"></span>
-                                            </div>
-                                            <h3 class="text-lg font-bold text-white mt-1 leading-snug" x-text="data?.opd_nama || 'Memuat data OPD...'"></h3>
-                                            <p class="text-xs mt-0.5" style="color: #c2dfe2;">Dikelompokkan per nomor SP2D untuk memisahkan Nilai Akun dan Nilai SP2D secara jelas.</p>
-                                        </div>
-                                    </div>
-                                    <button type="button" @click="closeModal()"
-                                        class="w-8 h-8 rounded-lg flex items-center justify-center text-white transition shrink-0"
-                                        style="background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.18);"
-                                        onmouseover="this.style.background='rgba(255,255,255,0.22)'"
-                                        onmouseout="this.style.background='rgba(255,255,255,0.12)'"
-                                        title="Tutup">
-                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                                    </button>
-                                </div>
-
-                                <div class="p-6 flex-1 min-h-0 space-y-5 bg-slate-50" style="overflow-y: auto; -webkit-overflow-scrolling: touch;">
-                                    <template x-if="loading">
-                                        <div class="py-16 text-center text-slate-500">
-                                            <svg class="w-8 h-8 animate-spin mx-auto mb-3 text-brand-600" fill="none" viewBox="0 0 24 24">
-                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
-                                            </svg>
-                                            <p class="text-sm font-medium">Memuat rincian akun belanja...</p>
-                                        </div>
-                                    </template>
-
-                                    <template x-if="!loading && error">
-                                        <div class="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm" x-text="error"></div>
-                                    </template>
-
-                                    <template x-if="!loading && !error && data">
-                                        <div class="space-y-5">
-                                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                                                <div class="bg-white rounded-xl p-4 shadow-sm" style="border: 1px solid #e2e8f0; border-left: 4px solid #1e5e68;">
-                                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Jumlah Akun / SP2D</p>
-                                                    <p class="text-xl font-extrabold text-slate-900 mt-1">
-                                                        <span x-text="data.total_akun"></span> <span class="text-sm font-semibold text-slate-600">Akun</span>
-                                                    </p>
-                                                    <p class="text-xs text-slate-400 mt-0.5">Tersebar pada <span class="font-semibold text-slate-600" x-text="data.total_sp2d"></span> dokumen SP2D</p>
-                                                </div>
-                                                <div class="bg-white rounded-xl p-4 shadow-sm" style="border: 1px solid #e2e8f0; border-left: 4px solid #d4a017;">
-                                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Nilai Akun (<span x-text="data.status_label"></span>)</p>
-                                                    <p class="text-xl font-extrabold text-slate-900 mt-1" style="font-variant-numeric: tabular-nums;" x-text="formatRupiah(data.total_nilai_akun)"></p>
-                                                    <p class="text-xs text-slate-400 mt-0.5">Akumulasi nilai akun pada kategori ini</p>
-                                                </div>
-                                                <div class="bg-white rounded-xl p-4 shadow-sm" style="border: 1px solid #e2e8f0; border-left: 4px solid #64748b;">
-                                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Nilai SP2D Terkait</p>
-                                                    <p class="text-xl font-extrabold text-slate-800 mt-1" style="font-variant-numeric: tabular-nums;" x-text="formatRupiah(data.total_nilai_sp2d)"></p>
-                                                    <p class="text-xs text-slate-400 mt-0.5">Nilai total SP2D yang memuat akun di bawah</p>
-                                                </div>
-                                            </div>
-
-                                            <template x-if="data.groups.length === 0">
-                                                <div class="bg-white rounded-xl border border-slate-200 py-12 text-center text-slate-400 text-sm">
-                                                    Tidak ada akun belanja pada kategori ini.
-                                                </div>
-                                            </template>
-
-                                            <template x-for="(group, gIdx) in data.groups" :key="gIdx">
-                                                <div class="bg-white rounded-xl shadow-sm overflow-hidden" style="border: 1px solid #dde5ec;">
-                                                    <div class="px-4 py-3 flex flex-wrap items-center justify-between gap-3"
-                                                        style="background: linear-gradient(90deg, #f1f6f8 0%, #f8fafc 100%); border-bottom: 1px solid #e2e8f0;">
-                                                        <div class="flex items-center gap-3 flex-wrap">
-                                                            <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg text-white text-xs font-bold shrink-0"
-                                                                style="background-color: #164650;" x-text="gIdx + 1"></span>
-                                                            <div>
-                                                                <a :href="group.review_url"
-                                                                    class="text-sm font-bold text-brand-700 hover:text-brand-900 hover:underline leading-tight inline-flex items-center gap-1.5"
-                                                                    title="Klik untuk langsung membuka modal Reviu SP2D ini">
-                                                                    <span x-text="group.nomor_sp2d"></span>
-                                                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/></svg>
-                                                                </a>
-                                                                <p class="text-[11px] text-slate-500 mt-0.5">Tanggal SP2D: <span class="font-medium text-slate-700" x-text="group.tanggal"></span></p>
-                                                            </div>
-                                                        </div>
-                                                        <div class="px-3 py-1.5 rounded-lg bg-white text-right" style="border: 1px solid #dde5ec;">
-                                                            <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 leading-none">Nilai SP2D</p>
-                                                            <p class="text-sm font-extrabold text-slate-900 mt-1 leading-none" style="font-variant-numeric: tabular-nums;" x-text="formatRupiah(group.nilai_sp2d)"></p>
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="overflow-x-auto">
-                                                        <table class="w-full text-sm">
-                                                            <thead class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200">
-                                                                <tr>
-                                                                    <th class="px-4 py-2.5 text-center w-10">No</th>
-                                                                    <th class="px-4 py-2.5 text-left w-40">Kode Belanja</th>
-                                                                    <th class="px-4 py-2.5 text-left">Uraian Akun Belanja</th>
-                                                                    <th class="px-4 py-2.5 text-right w-40">Nilai Akun</th>
-                                                                    <th class="px-4 py-2.5 text-left w-52" x-show="data.status === 'perlu_perbaikan'">Catatan Reviu</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody class="divide-y divide-slate-100">
-                                                                <template x-for="(item, iIdx) in group.items" :key="iIdx">
-                                                                    <tr class="hover:bg-slate-50">
-                                                                        <td class="px-4 py-2.5 text-center text-slate-400 text-xs font-medium" x-text="iIdx + 1"></td>
-                                                                        <td class="px-4 py-2.5 font-mono text-xs text-slate-700 whitespace-nowrap" x-text="item.kode_belanja"></td>
-                                                                        <td class="px-4 py-2.5 text-slate-800 text-xs leading-relaxed" x-text="item.uraian"></td>
-                                                                        <td class="px-4 py-2.5 text-right font-semibold text-slate-900 text-xs whitespace-nowrap" style="font-variant-numeric: tabular-nums;" x-text="formatRupiah(item.nilai)"></td>
-                                                                        <td class="px-4 py-2.5 text-xs text-amber-800 leading-relaxed" x-show="data.status === 'perlu_perbaikan'" x-text="item.catatan_reviu || '-'"></td>
-                                                                    </tr>
-                                                                </template>
-                                                            </tbody>
-                                                            <tfoot style="background-color: #f8fafc; border-top: 1px solid #e2e8f0;">
-                                                                <tr>
-                                                                    <td colspan="3" class="px-4 py-2.5 text-right text-xs font-semibold text-slate-600">
-                                                                        Subtotal Nilai Akun pada SP2D ini
-                                                                    </td>
-                                                                    <td class="px-4 py-2.5 text-right text-xs font-extrabold whitespace-nowrap" style="color: #164650; font-variant-numeric: tabular-nums;" x-text="formatRupiah(group.subtotal_akun)"></td>
-                                                                    <td x-show="data.status === 'perlu_perbaikan'"></td>
-                                                                </tr>
-                                                            </tfoot>
-                                                        </table>
-                                                    </div>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </div>
-
-                                <div class="px-6 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
-                                    <p class="text-[11px] text-slate-400">* Nilai Akun adalah nilai rincian akun pada kategori ini; Nilai SP2D adalah nilai keseluruhan dokumen SP2D.</p>
-                                    <button type="button" @click="closeModal()" class="btn-secondary btn-sm px-4">Tutup</button>
-                                </div>
-                            </div>
-                        </div>
+                        @include('spj.account-dialog')
                     @endif
                     </div>
 
@@ -675,128 +438,6 @@
                 @endphp
 
                 <style>
-                    .spj-hero-card {
-                        background: #ffffff;
-                        border: 1px solid #dadce0;
-                        border-radius: 0.75rem;
-                        box-shadow: 0 1px 2px rgba(60, 64, 67, 0.08);
-                    }
-                    .spj-kpi-card {
-                        position: relative;
-                        overflow: hidden;
-                        background: #ffffff;
-                        border: 1px solid #e2e8f0;
-                        border-radius: 0.875rem;
-                        padding: 1.25rem;
-                        box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
-                        transition: box-shadow 0.2s ease, border-color 0.2s ease;
-                    }
-                    .spj-kpi-card:hover {
-                        box-shadow: 0 6px 18px -6px rgba(16, 24, 40, 0.08);
-                        border-color: #cbd5e1;
-                    }
-                    .spj-kpi-accent {
-                        display: none;
-                    }
-                    .spj-status-pill {
-                        display: inline-flex;
-                        align-items: center;
-                        gap: 0.375rem;
-                        padding: 0.4375rem 0.875rem;
-                        border-radius: 9999px;
-                        font-size: 0.75rem;
-                        font-weight: 600;
-                        transition: all 0.15s ease;
-                        white-space: nowrap;
-                    }
-                    .spj-status-pill-active {
-                        background: #1d4ed8;
-                        color: #ffffff;
-                        box-shadow: 0 2px 6px rgba(29, 78, 216, 0.25);
-                    }
-                    .spj-status-pill-idle {
-                        background: #ffffff;
-                        color: #475569;
-                        border: 1px solid #e2e8f0;
-                    }
-                    .spj-status-pill-idle:hover {
-                        background: #f8fafc;
-                        color: #0f172a;
-                        border-color: #cbd5e1;
-                    }
-                    .spj-hero-back {
-                        display: inline-flex;
-                        align-items: center;
-                        gap: 0.45rem;
-                        padding: 0.45rem 0.85rem;
-                        border-radius: 0.5rem;
-                        font-size: 0.75rem;
-                        font-weight: 600;
-                        color: #334155;
-                        background: #f8fafc;
-                        border: 1px solid #cbd5e1;
-                        transition: background 0.15s ease, color 0.15s ease;
-                    }
-                    .spj-hero-back:hover {
-                        background: #f1f5f9;
-                        color: #0f172a;
-                    }
-                    .spj-hero-badge {
-                        display: inline-flex;
-                        align-items: center;
-                        gap: 0.45rem;
-                        padding: 0.35rem 0.8rem;
-                        border-radius: 9999px;
-                        font-size: 0.75rem;
-                        font-weight: 600;
-                        background: #ecfdf5;
-                        border: 1px solid #a7f3d0;
-                        color: #047857;
-                    }
-                    .spj-hero-singkatan {
-                        padding: 0.125rem 0.5rem;
-                        border-radius: 0.375rem;
-                        font-size: 0.625rem;
-                        font-weight: 700;
-                        text-transform: uppercase;
-                        letter-spacing: 0.05em;
-                        background: #eff6ff;
-                        color: #1d4ed8;
-                        border: 1px solid #bfdbfe;
-                    }
-                    .spj-hero-progress {
-                        width: 100%;
-                        border-radius: 0.75rem;
-                        padding: 0.95rem 1.1rem;
-                        background: #f8fafc;
-                        border: 1px solid #e2e8f0;
-                    }
-                    .spj-hero-main {
-                        display: flex;
-                        flex-direction: column;
-                        gap: 1.25rem;
-                    }
-                    .spj-hero-avatar {
-                        width: 3.25rem;
-                        height: 3.25rem;
-                        border-radius: 0.95rem;
-                        display: flex;
-                        align-items: center;
-                        justify-content: center;
-                        font-weight: 800;
-                        font-size: 1.25rem;
-                        color: #dfb45f;
-                        flex-shrink: 0;
-                        background: linear-gradient(145deg, rgba(255,255,255,0.14), rgba(255,255,255,0.05));
-                        border: 1px solid rgba(223,180,95,0.38);
-                    }
-                    .spj-kpi-value {
-                        font-size: 1.875rem;
-                        line-height: 1.15;
-                        font-weight: 800;
-                        margin-top: 0.35rem;
-                        font-variant-numeric: tabular-nums;
-                    }
                     .spj-filter-bar {
                         background: #f4f7fb;
                         border-bottom: 1px solid #e2e8f0;
@@ -853,9 +494,6 @@
                         align-items: flex-end;
                         gap: 0.5rem;
                     }
-                    .spj-tabular {
-                        font-variant-numeric: tabular-nums;
-                    }
                     @media (min-width: 640px) {
                         .spj-filter-grid {
                             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -865,15 +503,6 @@
                         }
                     }
                     @media (min-width: 1024px) {
-                        .spj-hero-main {
-                            flex-direction: row;
-                            align-items: center;
-                            justify-content: space-between;
-                        }
-                        .spj-hero-progress {
-                            width: 18.5rem;
-                            flex-shrink: 0;
-                        }
                         .spj-filter-grid {
                             grid-template-columns: minmax(190px, 1.8fr) repeat(3, minmax(110px, 1fr)) minmax(150px, 1.15fr);
                         }
@@ -886,87 +515,7 @@
                     }
                 </style>
 
-                {{-- Hero Header OPD (Enterprise Pro Google Style) --}}
-                <div class="spj-hero-card mb-6">
-                    <div class="p-5 sm:p-6">
-                        {{-- Top Action Bar --}}
-                        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-5 border-b border-slate-200">
-                            @if ($showOpdFilter)
-                                <a href="{{ route('spj.upload', $showIrbanFilter && request()->filled('irban_id') ? ['irban_id' => request('irban_id')] : []) }}"
-                                    class="spj-hero-back">
-                                    <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                                    Kembali ke Daftar OPD
-                                </a>
-                            @else
-                                <span class="inline-flex items-center gap-2 text-xs font-semibold tracking-wider uppercase" style="color: #1d4ed8;">
-                                    <span class="w-1.5 h-1.5 rounded-full" style="background: #1d4ed8;"></span>
-                                    Portal SPJ OPD
-                                </span>
-                            @endif
-
-                            @if ($uploadSchedule)
-                                <div class="spj-hero-badge">
-                                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-                                    Periode Aktif: {{ $uploadSchedule->start_date->format('d/m/Y') }} &ndash; {{ $uploadSchedule->end_date->format('d/m/Y') }}
-                                </div>
-                            @endif
-                        </div>
-
-                        {{-- Main Hero Content --}}
-                        <div class="spj-hero-main">
-                            <div class="flex items-center gap-4 min-w-0" style="border-left: 3px solid #1d4ed8; padding-left: 1rem;">
-                                <div class="min-w-0">
-                                    <div class="flex flex-wrap items-center gap-2 mb-1">
-                                        <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Detail SP2D &amp; Reviu SPJ</span>
-                                        @if ($selectedOpd && $selectedOpd->singkatan)
-                                            <span class="spj-hero-singkatan">
-                                                {{ $selectedOpd->singkatan }}
-                                            </span>
-                                        @endif
-                                    </div>
-                                    <h2 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug">
-                                        {{ $selectedOpd ? $selectedOpd->nama_opd : 'Daftar SP2D' }}
-                                    </h2>
-                                    @if ($selectedOpd)
-                                        <div class="flex flex-wrap items-center gap-1.5 mt-2">
-                                            @forelse ($selectedOpdIrbans ?? [] as $irbanJabatan)
-                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                                                    <svg class="w-3 h-3 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"/>
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                                    </svg>
-                                                    {{ $irbanJabatan }}
-                                                </span>
-                                            @empty
-                                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 border border-slate-200">
-                                                    Belum ditetapkan wilayah Irban
-                                                </span>
-                                            @endforelse
-                                        </div>
-                                    @endif
-                                </div>
-                            </div>
-
-                            {{-- Mini Progress Summary Box --}}
-                            <div class="spj-hero-progress">
-                                <div class="flex items-center justify-between gap-3 text-xs mb-2">
-                                    <span class="font-medium text-slate-600">Progres Penyelesaian Reviu</span>
-                                    <span class="font-bold spj-tabular" style="color: #1d4ed8; font-size: 0.875rem;">{{ $completionPct }}%</span>
-                                </div>
-                                <div class="w-full h-2 rounded-full overflow-hidden flex bg-slate-200">
-                                    @if ($totalSp2dCount > 0)
-                                        <div class="h-full bg-emerald-500" style="width: {{ $completionPct }}%"></div>
-                                        <div class="h-full bg-amber-500" style="width: {{ $prosesPct }}%"></div>
-                                    @endif
-                                </div>
-                                <div class="flex items-center justify-between gap-2 text-[11px] mt-2 text-slate-500">
-                                    <span>{{ $reviewedCount }} dari {{ $totalSp2dCount }} SP2D selesai</span>
-                                    <span class="font-semibold text-amber-700">{{ $prosesCount }} proses</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                @include('spj.detail-summary')
 
                 @if (!$uploadSchedule && !auth()->user()->can('manage_sp2d') && !$showOpdFilter)
                 <div class="alert-warning">
@@ -974,98 +523,7 @@
                     Periode upload SPJ saat ini tidak aktif. Mohon tunggu jadwal yang ditentukan oleh Inspektorat.
                 </div>
                 @else
-                    {{-- 4 KPI Bento Cards --}}
-                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                        {{-- Card 1: Total SP2D --}}
-                        <div class="spj-kpi-card">
-                            <div class="spj-kpi-accent" style="background: linear-gradient(90deg, #1b2b42, #496fa0);"></div>
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total SP2D</p>
-                                    <p class="spj-kpi-value text-brand-900">{{ $totalSp2dCount }}</p>
-                                </div>
-                                <div class="w-11 h-11 rounded-2xl bg-brand-50 text-brand-700 border border-brand-100 flex items-center justify-center shrink-0">
-                                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                </div>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                                <span class="text-slate-500">Sesuai filter aktif</span>
-                                <span class="font-semibold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md">100%</span>
-                            </div>
-                        </div>
-
-                        {{-- Card 2: Belum Ada SPJ --}}
-                        <div class="spj-kpi-card">
-                            <div class="spj-kpi-accent" style="background: linear-gradient(90deg, #64748b, #94a3b8);"></div>
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Belum Ada SPJ</p>
-                                    <p class="spj-kpi-value text-slate-800">{{ $belumCount }}</p>
-                                </div>
-                                <div class="w-11 h-11 rounded-2xl bg-slate-100 text-slate-600 border border-slate-200/80 flex items-center justify-center shrink-0">
-                                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4"/></svg>
-                                </div>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-slate-100">
-                                <div class="flex items-center justify-between text-xs mb-1.5">
-                                    <span class="text-slate-500">Menunggu unggahan</span>
-                                    <span class="font-semibold text-slate-600 tabular-nums">{{ $belumPct }}%</span>
-                                </div>
-                                <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden">
-                                    <div class="h-full rounded-full bg-slate-400" style="width: {{ $belumPct }}%"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Card 3: Dalam Proses Reviu --}}
-                        <div class="spj-kpi-card">
-                            <div class="spj-kpi-accent" style="background: linear-gradient(90deg, #d97706, #f59e0b);"></div>
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Proses Reviu</p>
-                                    <p class="spj-kpi-value text-amber-600">{{ $prosesCount }}</p>
-                                </div>
-                                <div class="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 border border-amber-100 flex items-center justify-center shrink-0">
-                                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                </div>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-slate-100">
-                                <div class="flex items-center justify-between text-xs mb-1.5">
-                                    <span class="text-slate-500">Menunggu / direviu</span>
-                                    <span class="font-semibold text-amber-700 tabular-nums">{{ $prosesPct }}%</span>
-                                </div>
-                                <div class="w-full h-1.5 rounded-full bg-amber-100/70 overflow-hidden">
-                                    <div class="h-full rounded-full bg-amber-500" style="width: {{ $prosesPct }}%"></div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {{-- Card 4: Selesai Direviu --}}
-                        <div class="spj-kpi-card">
-                            <div class="spj-kpi-accent" style="background: linear-gradient(90deg, #059669, #10b981);"></div>
-                            <div class="flex items-start justify-between gap-3">
-                                <div>
-                                    <p class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Selesai Direviu</p>
-                                    <p class="spj-kpi-value text-emerald-600">{{ $reviewedCount }}</p>
-                                </div>
-                                <div class="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 border border-emerald-100 flex items-center justify-center shrink-0">
-                                    <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                </div>
-                            </div>
-                            <div class="mt-4 pt-3 border-t border-slate-100">
-                                <div class="flex items-center justify-between text-xs mb-1.5">
-                                    <span class="text-slate-500">Pemeriksaan tuntas</span>
-                                    <span class="font-semibold text-emerald-700 tabular-nums">{{ $completionPct }}%</span>
-                                </div>
-                                <div class="w-full h-1.5 rounded-full bg-emerald-100/70 overflow-hidden">
-                                    <div class="h-full rounded-full bg-emerald-500" style="width: {{ $completionPct }}%"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {{-- Main Workspace Card: Quick Status Tabs + Filter Toolbar + Table --}}
-                    <div class="card overflow-hidden shadow-card-md" style="border-color: #e6ecf5;">
+                    <section class="spj-ledger" aria-label="Daftar SP2D">
                         {{-- Quick Status Filter Bar --}}
                         @php
                             $statusFilterList = [
@@ -1081,19 +539,20 @@
                                 $baseFilterQuery['opd_id'] = $selectedOpd->id;
                             }
                         @endphp
-                        <div class="px-5 py-4 bg-white border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                            <div class="flex flex-wrap items-center gap-1.5">
+                        <div class="spj-ledger-head">
+                            <h2>Daftar SP2D</h2>
+                            <nav class="spj-tabs" aria-label="Filter status SPJ">
                                 @foreach ($statusFilterList as $val => $lbl)
                                     @php
                                         $pillQuery = $val === '' ? $baseFilterQuery : array_merge($baseFilterQuery, ['status' => $val]);
                                         $isActivePill = $activeStatus === (string) $val;
                                     @endphp
                                     <a href="{{ route('spj.upload', $pillQuery) }}"
-                                        class="spj-status-pill {{ $isActivePill ? 'spj-status-pill-active' : 'spj-status-pill-idle' }}">
+                                        @if ($isActivePill) aria-current="page" @endif>
                                         {{ $lbl }}
                                     </a>
                                 @endforeach
-                            </div>
+                            </nav>
 
                             @if ($hasActiveFilters)
                                 <a href="{{ route('spj.upload', $selectedOpd ? ['opd_id' => $selectedOpd->id] : []) }}"
@@ -1115,12 +574,12 @@
 
                             <div class="spj-filter-grid {{ $showIrbanFilter ? 'has-irban' : '' }}">
                                 <div class="spj-filter-search-col">
-                                    <label class="spj-filter-label">Cari Nomor SP2D</label>
+                                    <label for="spj_search" class="spj-filter-label">Cari Nomor SP2D</label>
                                     <div class="spj-search-wrap">
                                         <span class="spj-search-icon">
                                             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16z"/></svg>
                                         </span>
-                                        <input type="text" name="search" value="{{ request('search') }}" placeholder="Ketik nomor SP2D..."
+                                        <input type="text" id="spj_search" name="search" value="{{ request('search') }}" placeholder="Ketik nomor SP2D..."
                                             class="spj-search-input">
                                     </div>
                                 </div>
@@ -1138,8 +597,8 @@
                                 @endif
 
                                 <div>
-                                    <label class="spj-filter-label">Tahun</label>
-                                    <select name="tahun" class="spj-filter-select" onchange="this.form.submit()">
+                                    <label for="spj_tahun" class="spj-filter-label">Tahun</label>
+                                    <select id="spj_tahun" name="tahun" class="spj-filter-select" onchange="this.form.submit()">
                                         <option value="">Semua Tahun</option>
                                         @foreach ($availableYears as $year)
                                             <option value="{{ $year }}" {{ (string) request('tahun') === (string) $year ? 'selected' : '' }}>{{ $year }}</option>
@@ -1148,8 +607,8 @@
                                 </div>
 
                                 <div>
-                                    <label class="spj-filter-label">Bulan</label>
-                                    <select name="bulan" class="spj-filter-select" onchange="this.form.submit()">
+                                    <label for="spj_bulan" class="spj-filter-label">Bulan</label>
+                                    <select id="spj_bulan" name="bulan" class="spj-filter-select" onchange="this.form.submit()">
                                         <option value="">Semua Bulan</option>
                                         @php
                                             $bulanList = [
@@ -1165,8 +624,8 @@
                                 </div>
 
                                 <div>
-                                    <label class="spj-filter-label">Triwulan</label>
-                                    <select name="triwulan" class="spj-filter-select" onchange="this.form.submit()">
+                                    <label for="spj_triwulan" class="spj-filter-label">Triwulan</label>
+                                    <select id="spj_triwulan" name="triwulan" class="spj-filter-select" onchange="this.form.submit()">
                                         <option value="">Semua</option>
                                         @foreach ([1, 2, 3, 4] as $tw)
                                             <option value="{{ $tw }}" {{ (string) request('triwulan') === (string) $tw ? 'selected' : '' }}>TW {{ $tw }}</option>
@@ -1176,8 +635,8 @@
 
                                 <div class="spj-filter-actions">
                                     <div style="flex: 1; min-width: 72px;">
-                                        <label class="spj-filter-label">Tampil</label>
-                                        <select name="per_page" class="spj-filter-select" onchange="this.form.submit()">
+                                        <label for="spj_per_page" class="spj-filter-label">Tampil</label>
+                                        <select id="spj_per_page" name="per_page" class="spj-filter-select" onchange="this.form.submit()">
                                             @foreach ([10, 20, 50, 100] as $opt)
                                                 <option value="{{ $opt }}" {{ (string) $perPage === (string) $opt ? 'selected' : '' }}>{{ $opt }}</option>
                                             @endforeach
@@ -1191,15 +650,22 @@
                             </div>
                         </form>
 
+                        <div class="spj-key">
+                            <strong>Kelengkapan akun</strong>
+                            <span><i class="bg-emerald-500"></i>Lengkap</span>
+                            <span><i class="bg-amber-500"></i>Tidak lengkap</span>
+                            <span><i class="bg-red-500"></i>Belum ada bukti</span>
+                            <span><i class="bg-slate-400"></i>Belum dibelanjakan</span>
+                        </div>
                         <div class="table-container">
-                            <table class="table">
+                            <table class="table" aria-label="Daftar SP2D dan status SPJ">
                                 <thead>
                                     <tr>
-                                        <th>No SP2D</th>
+                                        <th>Nomor SP2D</th>
                                         <th>Tanggal</th>
                                         <th class="text-right">Nilai Total</th>
                                         <th class="text-center">Status SPJ</th>
-                                        <th class="text-center">Kelengkapan Akun Belanja</th>
+                                        <th class="text-center">Akun belanja</th>
                                         <th class="text-center">Aksi</th>
                                     </tr>
                                 </thead>
@@ -1254,7 +720,7 @@
                                                 $documents = $existingSpj->documents;
                                                 $findings = $existingSpj->findings;
 
-                                                $allowManage = $existingSpj->status !== 'reviewed' && (
+                                                $allowManage = !$currentUser->hasRole('sekretaris') && $existingSpj->status !== 'reviewed' && (
                                                     $currentUserIsAdmin
                                                     || ($currentUserIsIrban && in_array($sp2d->opd_id, $currentUserAssignedOpdIds, true))
                                                     || $currentUser->opd_id === $sp2d->opd_id
@@ -1345,8 +811,8 @@
 
                                             $totalAkun = $countLengkap + $countTidakLengkap + $countBelumAdaBukti + $countBelumDibelanjakan;
                                         @endphp
-                                        <tr>
-                                            <td class="font-mono text-xs text-slate-600">{{ $sp2d->nomor_sp2d }}</td>
+                                        <tr class="spj-entry">
+                                            <td class="spj-number">{{ $sp2d->nomor_sp2d }}</td>
                                             <td class="text-slate-600">{{ $sp2d->tanggal->format('d/m/Y') }}</td>
                                             <td class="text-right font-medium text-slate-900">Rp {{ number_format($sp2d->jumlah_total, 0, ',', '.') }}</td>
                                             <td class="text-center">
@@ -1363,7 +829,8 @@
                                                 @endif
                                             </td>
                                             <td class="text-center">
-                                                <div class="inline-flex flex-col items-center gap-1.5 w-36">
+                                                <div class="spj-breakdown inline-flex flex-col items-center gap-1.5 w-36" role="img"
+                                                    aria-label="{{ $countLengkap }} lengkap, {{ $countTidakLengkap }} tidak lengkap, {{ $countBelumAdaBukti }} belum ada bukti, {{ $countBelumDibelanjakan }} belum dibelanjakan">
                                                     <div class="w-full h-1.5 rounded-full bg-slate-100 overflow-hidden flex">
                                                         @if ($totalAkun > 0)
                                                             @if ($countLengkap > 0)
@@ -1398,7 +865,9 @@
                                             </td>
                                             <td class="text-center">
                                                 <div class="flex items-center justify-center gap-2">
-                                                    @if (!$existingSpj)
+                                                    @if (!$existingSpj && $currentUser->hasRole('sekretaris'))
+                                                        <span class="text-xs text-slate-500">Belum diunggah</span>
+                                                    @elseif (!$existingSpj)
                                                         <button type="button"
                                                             onclick='showUploadForm(@json($sp2dJson))'
                                                             data-open-review-sp2d="{{ $sp2d->id }}"
@@ -1454,7 +923,7 @@
                                 <p class="text-xs text-slate-500">Menampilkan seluruh {{ $sp2ds->count() }} data</p>
                             </div>
                         @endif
-                    </div>
+                    </section>
                 @endif
             @endif
 
@@ -1900,6 +1369,51 @@
             }
             #uploadForm > div, #reviewForm > div { padding: 16px; }
         }
+        @media screen {
+            .spj-filter-bar { container-type: inline-size; }
+            .spj-filter-grid > *, .opdlist-filter-row > * { min-width: 0; }
+            .spj-filter-actions button { min-width: 66px; }
+            @container (max-width: 950px) {
+                .spj-filter-bar .spj-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+                .spj-filter-grid .spj-filter-search-col { grid-column: 1 / -1; }
+                .spj-filter-grid.has-irban .spj-filter-actions { grid-column: 1 / -1; }
+                .spj-filter-actions button { flex: 1; }
+            }
+            @container (max-width: 440px) {
+                .spj-filter-grid:not(.has-irban) .spj-filter-actions { display: contents; }
+                .spj-filter-grid:not(.has-irban) .spj-filter-actions button { grid-column: 1 / -1; }
+                body.simbebas-app main .spj-filter-grid .spj-filter-select {
+                    font-size: 14px !important;
+                    padding-inline: 8px 24px !important;
+                }
+            }
+            @container (max-width: 290px) {
+                .spj-filter-bar .spj-filter-grid { grid-template-columns: minmax(0, 1fr); }
+            }
+            :is(#uploadModal, #reviewModal) > div {
+                margin-block: auto;
+                max-height: calc(100dvh - 32px);
+                box-shadow: 0 24px 64px rgb(15 23 42 / 24%);
+            }
+            :is(#uploadForm, #reviewForm) > .overflow-y-auto { overscroll-behavior: contain; }
+            :is(#uploadForm, #reviewForm) > .shrink-0 { background-color: #f8fafc; }
+            #uploadForm label[for$="_input"] { min-height: 68px; }
+            #uploadForm label[for$="_input"] .text-xs { font-size: 13px; }
+            :is(#modal_nomor_sp2d, #modal_subtitle, #review_subtitle) { overflow-wrap: anywhere; }
+            #review_status_cards { flex-wrap: wrap; }
+        }
+        @media screen and (max-width: 640px) {
+            :is(#uploadModal, #reviewModal) > div { max-height: calc(100dvh - 16px); }
+            :is(#uploadModal, #reviewModal) > div > div:first-child { padding: 12px 14px; }
+            :is(#uploadModal, #reviewModal) > div > div:first-child button { min-width: 40px; min-height: 40px; }
+            :is(#uploadForm, #reviewForm) > .shrink-0 { padding: 12px; flex-wrap: wrap; }
+            #review_status_cards .review-status-card { min-height: 38px; }
+        }
+        @media screen and (max-height: 520px) {
+            :is(#uploadModal, #reviewModal) > div { overflow-y: auto; }
+            :is(#uploadForm, #reviewForm) { flex: none; }
+            :is(#uploadForm, #reviewForm) > .overflow-y-auto { flex: none; overflow-y: visible; }
+        }
     </style>
 
     <script>
@@ -2191,7 +1705,7 @@
         return files.map(function (f) {
             const isPdf = String(f.name || '').toLowerCase().endsWith('.pdf');
             const trimBtn = (allowManage && isPdf)
-                ? `<button type="button" onclick="openPdfTrimModal(${f.id}, '${String(f.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'")}')" title="Ekstrak halaman PDF (mis. unduh halaman terakhir)"
+                ? `<button type="button" onclick="openPdfTrimModal(${f.id}, this.dataset.filename)" data-filename="${escapeHtml(f.name)}" title="Ekstrak halaman PDF"
                     class="w-5 h-5 flex items-center justify-center rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors shrink-0">
                     <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.121 14.121L19 19m-7-7l7-7m-7 7l-2.879 2.879M12 12L9.121 9.121m0 5.758a3 3 0 10-4.243 4.243 3 3 0 004.243-4.243zm0-5.758a3 3 0 10-4.243-4.243 3 3 0 004.243 4.243z"/></svg>
                 </button>`
@@ -2203,9 +1717,9 @@
                 </button>`
                 : '';
             return `<span class="inline-flex items-center gap-1.5 text-xs font-medium text-brand-700 bg-brand-50 border border-brand-100 rounded-lg pl-2.5 pr-1.5 py-1.5">
-                <a href="${f.url}" target="_blank" class="inline-flex items-center gap-1.5 hover:text-brand-900">
+                <a href="${escapeHtml(f.url)}" target="_blank" class="inline-flex items-center gap-1.5 hover:text-brand-900">
                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                    ${f.name}
+                    ${escapeHtml(f.name)}
                 </a>
                 ${trimBtn}
                 ${deleteBtn}
@@ -2241,28 +1755,66 @@
         });
     }
 
-    function manageDocUpload(spjId, fieldName, inputEl) {
-        if (!inputEl.files || !inputEl.files.length) {
-            return;
-        }
+    let reviewUploading = false;
+    let reviewDocumentsChanged = false;
+
+    async function manageDocUpload(spjId, fieldName, inputEl) {
+        if (!inputEl.files?.length || reviewUploading) return;
+
+        const isScan = fieldName === 'sp2d_scan[]';
+        const codeId = fieldName.match(/^bukti_belanja\[(\d+)\]\[\]$/)?.[1];
+        const code = codeId && currentReviewSpj.budget_codes.find(c => String(c.id) === codeId);
+        const files = isScan ? currentReviewSpj.sp2d_scan : code ? code.bukti : currentReviewSpj.bukti_gabungan;
+        const list = inputEl.closest('label').parentElement;
         const formData = new FormData();
         formData.append(fieldName, inputEl.files[0]);
-        fetch('/spj/' + spjId + '/documents', {
-            method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                'Accept': 'application/json',
-            },
-            body: formData,
-        }).then(function (res) {
-            if (!res.ok) {
-                return res.json().then(function (data) { throw new Error(data.message || 'Gagal mengupload file.'); });
+        const modal = document.getElementById('reviewModal');
+        const controls = modal.querySelectorAll('input[type=file]:enabled, #review_gabungan_toggle:enabled, [onclick="hideReviewForm()"], [onclick^="manageDocDelete"]');
+        reviewUploading = true;
+        controls.forEach(el => el.disabled = true);
+        const progress = document.createElement('span');
+        progress.setAttribute('role', 'status');
+        progress.textContent = 'Mengunggah...';
+        list.append(progress);
+        try {
+            const response = await fetch('{{ url("/spj") }}/' + spjId + '/documents', {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                    'Accept': 'application/json',
+                },
+                body: formData,
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok || !data.documents?.length) {
+                throw new Error(data.message || 'File belum berhasil diunggah. Silakan coba lagi.');
             }
-            location.reload();
-        }).catch(function (err) {
-            alert(err.message || 'Gagal mengupload file.');
+
+            reviewDocumentsChanged = true;
+            const firstProof = !isScan && files.length === 0;
+            files.push(...data.documents);
+            list.innerHTML = fileChips(files, true) + addFileButton(spjId, fieldName);
+
+            if (firstProof) {
+                const cell = document.getElementById(code ? 'review_status_cell_' + code.id : 'review_status_bukti_gabungan_wrapper');
+                const picker = cell.querySelector('.status-picker');
+                const input = picker.querySelector('input[type=hidden]');
+                const status = ['lengkap', 'tidak_lengkap'].includes(input.value) ? input.value : '';
+                if (code) code.status_bukti = status;
+                else currentReviewSpj.status_bukti_gabungan = status;
+                const readonly = picker.dataset.readonly === '1';
+                cell.innerHTML = statusPickerHtml(input.name, true, status, readonly);
+                bindStatusPicker(cell);
+                if (!readonly) syncBottomReviewStatusLock();
+            }
+        } catch (err) {
+            alert(err.message || 'Gagal mengunggah file.');
+        } finally {
+            progress.remove();
             inputEl.value = '';
-        });
+            controls.forEach(el => el.disabled = false);
+            reviewUploading = false;
+        }
     }
 
     let currentReviewSpj = null;
@@ -2567,6 +2119,8 @@
     }
 
     function hideReviewForm() {
+        if (reviewUploading) return;
+        if (reviewDocumentsChanged) location.reload();
         document.getElementById('reviewModal').classList.add('hidden');
     }
 
@@ -2685,6 +2239,11 @@
     // Wajibkan pemeriksa memilih status reviu dan status kelengkapan bukti
     // sebelum reviu dapat disimpan.
     document.getElementById('reviewForm').addEventListener('submit', function (e) {
+        if (reviewUploading) {
+            e.preventDefault();
+            alert('Tunggu hingga unggahan selesai.');
+            return;
+        }
         const reviewStatusInput = document.getElementById('review_status');
         if (!reviewStatusInput || !reviewStatusInput.value) {
             e.preventDefault();

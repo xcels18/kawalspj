@@ -25,10 +25,8 @@ sudo chown -R www-data:www-data storage bootstrap/cache
 sudo find storage bootstrap/cache -type d -exec chmod 775 {} \;
 sudo find storage bootstrap/cache -type f -exec chmod 664 {} \;
 
-echo "== Cache config/route/view untuk performa production =="
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
+echo "== Cache config/event/route/view untuk performa production =="
+php artisan optimize
 
 echo "== Selesai. Restart php-fpm & nginx agar konfigurasi baru terpakai =="
 sudo systemctl restart php8.3-fpm nginx

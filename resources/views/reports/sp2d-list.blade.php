@@ -1,19 +1,207 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center justify-between w-full">
-            <div>
-                <h1 class="page-title">Pemantauan Reviu SPJ</h1>
-                <p class="text-sm text-slate-500 mt-0.5">Daftar SP2D &mdash; {{ $opd->nama_opd }}</p>
-            </div>
+        <div class="flex items-center justify-between w-full simbebas-header-wrap">
+            <h1 class="simbebas-page-title truncate">Pemantauan Reviu SPJ</h1>
         </div>
     </x-slot>
 
-    <div class="py-8">
+    <style>
+        .simbebas-header-wrap,
+        .simbebas-scope {
+            font-family: var(--app-font);
+            color: #24364a;
+        }
+        .simbebas-page-title {
+            font-size: 18px;
+            font-weight: 600;
+            letter-spacing: -0.4px;
+            line-height: 1.2;
+            color: #1e3a5f;
+            margin: 0;
+        }
+        .simbebas-scope {
+            background: #f8fafc;
+        }
+        .simbebas-topbar-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .simbebas-hero {
+            background: #1e3a5f;
+            border-radius: 13px;
+            border-bottom: 3px solid #a1bdb2;
+            box-shadow: 0 16px 50px rgba(30, 58, 95, 0.08);
+            padding: 22px 26px;
+            color: #ffffff;
+            margin-bottom: 20px;
+        }
+        .simbebas-eyebrow {
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.6px;
+            color: #a1bdb2;
+        }
+        .simbebas-hero-title {
+            font-size: 22px;
+            font-weight: 600;
+            letter-spacing: -0.6px;
+            line-height: 1.3;
+            color: #ffffff;
+            margin: 6px 0 4px;
+        }
+        .simbebas-hero-sub {
+            font-size: 13px;
+            color: #c3cfdd;
+            margin: 0;
+        }
+        .simbebas-card {
+            background: #ffffff;
+            border: 1px solid #e6ebf0;
+            border-radius: 13px;
+            box-shadow: 0 8px 28px rgba(30, 58, 95, 0.05);
+        }
+        .simbebas-panel {
+            background: #ffffff;
+            border: 1px solid #e6ebf0;
+            border-radius: 13px;
+            box-shadow: 0 16px 50px rgba(30, 58, 95, 0.05);
+            overflow: hidden;
+        }
+        .simbebas-panel-header {
+            padding: 16px 22px;
+            border-bottom: 1px solid #e2e8ee;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #ffffff;
+        }
+        .simbebas-label {
+            display: block;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1.2px;
+            color: #6f8196;
+            margin-bottom: 6px;
+        }
+        .simbebas-input {
+            width: 100%;
+            background: #fcfdfd;
+            border: 1px solid #d9e1e9;
+            border-radius: 7px;
+            color: #24364a;
+            font-size: 13px;
+            padding: 8px 12px;
+        }
+        .simbebas-input:focus {
+            background: #ffffff;
+            border-color: #759ccc;
+            outline: 2px solid rgba(117, 156, 204, 0.25);
+            box-shadow: none;
+        }
+        .simbebas-btn-primary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: #1e3a5f;
+            color: #ffffff;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1;
+            padding: 9px 16px;
+            transition: background-color 150ms ease;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .simbebas-btn-primary:hover {
+            background: #2d517b;
+            color: #ffffff;
+        }
+        .simbebas-btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            background: #f0f4f8;
+            color: #1e3a5f;
+            border: 1px solid #c4d3e3;
+            border-radius: 7px;
+            font-size: 12px;
+            font-weight: 600;
+            line-height: 1;
+            padding: 8px 14px;
+            transition: background-color 150ms ease;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .simbebas-btn-secondary:hover {
+            background: #e1e9f1;
+            color: #1e3a5f;
+        }
+        .simbebas-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .simbebas-table thead th {
+            background: #f8fafc;
+            color: #6f8196;
+            font-size: 10px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            padding: 13px 18px;
+            border-bottom: 1px solid #e2e8ee;
+            white-space: nowrap;
+        }
+        .simbebas-table tbody td {
+            padding: 14px 18px;
+            border-bottom: 1px solid #edf1f5;
+            vertical-align: middle;
+            color: #24364a;
+        }
+        .simbebas-table tbody tr:last-child td {
+            border-bottom: 0;
+        }
+        .simbebas-table tbody tr:hover {
+            background: #f8fafc;
+        }
+    </style>
+
+    <div class="py-6 simbebas-scope">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <a href="{{ route('reports.index') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand-800 mb-4">
-                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
-                Kembali ke Laporan
-            </a>
+            <div class="simbebas-topbar-row">
+                <div class="text-xs" style="color: #68788a;">
+                    Daftar SP2D &amp; Kelengkapan Bukti SPJ Perangkat Daerah
+                </div>
+                <a href="{{ route('reports.index') }}" class="simbebas-btn-secondary">
+                    &larr; Kembali ke Laporan
+                </a>
+            </div>
+
+            {{-- Hero Header SIMBEBAS --}}
+            <div class="simbebas-hero">
+                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                    <div>
+                        <div class="simbebas-eyebrow">
+                            Daftar SP2D OPD {{ request('tahun') ? '• Tahun Anggaran ' . request('tahun') : '' }}
+                        </div>
+                        <h2 class="simbebas-hero-title">{{ $opd->nama_opd }}</h2>
+                        <p class="simbebas-hero-sub">
+                            Total <strong class="text-white">{{ $summary->sp2d_count }} SP2D</strong> dengan nilai pencairan
+                            <strong class="text-white font-mono">Rp {{ number_format($summary->sp2d_jumlah, 0, ',', '.') }}</strong>
+                        </p>
+                    </div>
+                </div>
+            </div>
 
             <!-- Ringkasan kelengkapan -->
             @php
@@ -64,30 +252,30 @@
             @endphp
             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
                 @foreach ($summaryCards as $c)
-                    <div class="card px-4 py-3.5">
-                        <div class="flex items-center gap-1.5 mb-1.5">
+                    <div class="simbebas-card px-4 py-3.5">
+                        <div class="flex items-center gap-1.5 mb-2">
                             <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $c['dot'] }}"></span>
-                            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 truncate">{{ $c['label'] }}</span>
+                            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #6f8196;" class="truncate">{{ $c['label'] }}</span>
                         </div>
                         <div class="flex items-baseline justify-between gap-2">
-                            <span class="text-xl font-bold leading-none {{ $c['color'] }}">{{ $c['count'] }}</span>
-                            <span class="text-xs font-semibold text-slate-500 whitespace-nowrap">Rp {{ number_format($c['jumlah'], 0, ',', '.') }}</span>
+                            <span class="text-xl font-semibold leading-none {{ $c['color'] }}">{{ $c['count'] }}</span>
+                            <span class="text-xs font-mono font-medium whitespace-nowrap" style="color: #68788a;">Rp {{ number_format($c['jumlah'], 0, ',', '.') }}</span>
                         </div>
                     </div>
                 @endforeach
             </div>
 
             <!-- Filter -->
-            <div class="card p-4 mb-6">
-                <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+            <div class="simbebas-card p-5 mb-6">
+                <form method="GET" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 items-end">
                     <div class="lg:col-span-2">
-                        <label class="form-label">Cari Nomor SP2D</label>
+                        <label class="simbebas-label">Cari Nomor SP2D</label>
                         <input type="text" name="search" value="{{ request('search') }}" placeholder="Cari nomor SP2D..."
-                            class="form-input">
+                            class="simbebas-input">
                     </div>
                     <div>
-                        <label class="form-label">Tahun</label>
-                        <select name="tahun" class="form-select w-full" onchange="this.form.submit()">
+                        <label class="simbebas-label">Tahun</label>
+                        <select name="tahun" class="simbebas-input" onchange="this.form.submit()">
                             <option value="">Semua Tahun</option>
                             @foreach ($availableYears as $year)
                                 <option value="{{ $year }}" {{ (string) request('tahun') === (string) $year ? 'selected' : '' }}>{{ $year }}</option>
@@ -95,8 +283,8 @@
                         </select>
                     </div>
                     <div>
-                        <label class="form-label">Bulan</label>
-                        <select name="bulan" id="filter-bulan" class="form-select w-full" onchange="handleBulanFilterChange(this)" {{ request('triwulan') ? 'disabled' : '' }}>
+                        <label class="simbebas-label">Bulan</label>
+                        <select name="bulan" id="filter-bulan" class="simbebas-input" onchange="handleBulanFilterChange(this)" {{ request('triwulan') ? 'disabled' : '' }}>
                             <option value="">Semua Bulan</option>
                             @php
                                 $bulanList = [
@@ -111,35 +299,35 @@
                         </select>
                     </div>
                     <div>
-                        <label class="form-label">Triwulan</label>
-                        <select name="triwulan" id="filter-triwulan" class="form-select w-full" onchange="handleTriwulanFilterChange(this)" {{ request('bulan') ? 'disabled' : '' }}>
+                        <label class="simbebas-label">Triwulan</label>
+                        <select name="triwulan" id="filter-triwulan" class="simbebas-input" onchange="handleTriwulanFilterChange(this)" {{ request('bulan') ? 'disabled' : '' }}>
                             <option value="">Semua Triwulan</option>
                             @foreach ([1, 2, 3, 4] as $tw)
                                 <option value="{{ $tw }}" {{ (string) request('triwulan') === (string) $tw ? 'selected' : '' }}>Triwulan {{ $tw }}</option>
                             @endforeach
                         </select>
                     </div>
-                    <div class="lg:col-span-5 flex justify-end gap-2">
-                        <button type="submit" class="btn-primary">Terapkan Filter</button>
+                    <div class="lg:col-span-5 flex justify-end gap-2 pt-1">
+                        <button type="submit" class="simbebas-btn-primary">Terapkan Filter</button>
                         @if (request()->hasAny(['search', 'tahun', 'bulan', 'triwulan']))
-                            <a href="{{ route('reports.sp2d', $opd->id) }}" class="btn bg-slate-100 text-slate-600 hover:bg-slate-200">Reset</a>
+                            <a href="{{ route('reports.sp2d', $opd->id) }}" class="simbebas-btn-secondary">Reset</a>
                         @endif
                     </div>
                 </form>
             </div>
 
-            <div class="card overflow-hidden">
-                <div class="card-header">
-                    <h2 class="text-base font-semibold text-slate-900">Daftar SP2D</h2>
-                    <span class="text-xs text-slate-400">{{ $sp2dsPaginator->total() }} SP2D</span>
+            <div class="simbebas-panel">
+                <div class="simbebas-panel-header">
+                    <h2 class="text-base font-semibold" style="color: #1e3a5f;">Daftar SP2D</h2>
+                    <span class="text-xs font-semibold" style="background: #e1e9f1; color: #1e3a5f; padding: 4px 10px; border-radius: 999px;">{{ $sp2dsPaginator->total() }} SP2D</span>
                 </div>
 
-                <div class="table-container">
-                    <table class="table">
+                <div class="overflow-x-auto">
+                    <table class="simbebas-table">
                         <thead>
                             <tr>
-                                <th>No SP2D</th>
-                                <th>Tanggal</th>
+                                <th class="text-left">No SP2D</th>
+                                <th class="text-left">Tanggal</th>
                                 <th class="text-right">Nilai Total</th>
                                 <th class="text-center">Status SPJ</th>
                                 <th class="text-center">Kelengkapan Bukti Akun Belanja</th>
@@ -220,7 +408,7 @@
                                         </div>
                                     </td>
                                     <td class="text-center">
-                                        <a href="{{ route('reports.sp2d.detail', $row->sp2d->id) }}" class="btn-secondary btn-sm">
+                                        <a href="{{ route('reports.sp2d.detail', $row->sp2d->id) }}" class="simbebas-btn-secondary">
                                             Detail
                                             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
                                         </a>

@@ -11,7 +11,9 @@ use App\Models\Sp2dBudgetCode;
 use App\Models\Spj;
 use App\Models\SpjDocument;
 use App\Models\SpjFinding;
+use App\Models\User;
 use App\Services\ActivityLogger;
+use App\Services\SpjProgressService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -22,8 +24,14 @@ class SpjController extends Controller
     {
         $user = auth()->user();
         $opdId = $user->opd_id;
-        $isAdminInspektorat = $user->hasRole('admin') || $user->hasRole('inspektur');
+        $isAdminInspektorat = $user->canViewAllOpds();
         $isIrban = $user->isIrbanLike();
+        $showIrbanFilter = $user->hasRole('admin') || ($isAdminInspektorat && $request->filled('irban_id'));
+        $irbanUsers = $showIrbanFilter ? User::role('irban')->orderBy('jabatan')->orderBy('name')->get(['id', 'name', 'jabatan']) : collect();
+        if ($showIrbanFilter && $request->filled('irban_id')) {
+            $request->validate(['irban_id' => 'integer']);
+            abort_unless($irbanUsers->contains('id', (int) $request->input('irban_id')), 422, 'Irban tidak valid.');
+        }
 
         $assignedOpdIds = [];
         if ($isIrban) {
@@ -36,42 +44,69 @@ class SpjController extends Controller
         // Tahap 1: bagi admin/inspektur/irban, tampilkan ringkasan per OPD terlebih dahulu
         // (Nama OPD, Total Anggaran, Persentase kelengkapan bukti, tombol Detail)
         if ($showOpdFilter && !$request->filled('opd_id')) {
-            return $this->renderOpdSummary($request, $isAdminInspektorat, $assignedOpdIds);
+            return $this->renderOpdSummary($request, $isAdminInspektorat, $assignedOpdIds)
+                ->with(compact('showIrbanFilter', 'irbanUsers'));
         }
 
         // Tahap 2: daftar SP2D lengkap dengan tombol Upload & Reviu untuk satu OPD
-        return $this->renderSp2dList($request, $user, $isAdminInspektorat, $isIrban, $assignedOpdIds, $opdId, $showOpdFilter);
+        return $this->renderSp2dList($request, $user, $isAdminInspektorat, $isIrban, $assignedOpdIds, $opdId, $showOpdFilter)
+            ->with(compact('showIrbanFilter', 'irbanUsers'));
     }
 
     protected function renderOpdSummary(Request $request, bool $isAdminInspektorat, array $assignedOpdIds)
     {
-        $opdQuery = $isAdminInspektorat
-            ? Opd::query()
-            : Opd::whereIn('id', $assignedOpdIds);
+        $opdQuery = Opd::includedInProgress();
+        if (!$isAdminInspektorat) {
+            $opdQuery->whereIn('id', $assignedOpdIds);
+        }
+
+        if ($isAdminInspektorat && $request->filled('irban_id')) {
+            $opdQuery->whereIn('id', AuditorOpdAssignment::where('user_id', $request->input('irban_id'))->select('opd_id'));
+        }
 
         if ($request->filled('search')) {
             $opdQuery->where('nama_opd', 'like', '%' . $request->input('search') . '%');
         }
 
         $opds = $opdQuery->orderBy('nama_opd')->get();
+        $opdIds = $opds->pluck('id')->all();
 
-        $opdSummaries = $opds->map(function ($opd) {
-            $sp2dIds = Sp2d::where('opd_id', $opd->id)->pluck('id');
+        $progressService = app(SpjProgressService::class);
+        $statsByOpd = $progressService->aggregateByOpd($opdIds);
 
-            $totalAnggaran = (clone $sp2dIds)->isEmpty() ? 0 : Sp2d::whereIn('id', $sp2dIds)->sum('jumlah_total');
-            $totalSp2d = $sp2dIds->count();
-
-            [$totalAkun, $akunDenganBukti, $persentase] = $this->hitungKelengkapanBukti($sp2dIds->all());
+        $opdSummaries = $opds->map(function ($opd) use ($statsByOpd, $progressService) {
+            $s = $statsByOpd[$opd->id] ?? $progressService->emptyOpdStats();
+            $persentase = $s['total_akun'] > 0
+                ? round(($s['akun_dengan_bukti'] / $s['total_akun']) * 100, 1)
+                : 0;
 
             return (object) [
                 'opd' => $opd,
-                'total_sp2d' => $totalSp2d,
-                'total_anggaran' => $totalAnggaran,
-                'total_akun' => $totalAkun,
-                'akun_dengan_bukti' => $akunDenganBukti,
+                'total_sp2d' => $s['total_sp2d'],
+                'total_anggaran' => $s['total_anggaran'],
+                'total_akun' => $s['total_akun'],
+                'akun_dengan_bukti' => $s['akun_dengan_bukti'],
+                'akun_lengkap' => $s['akun_lengkap'],
+                'akun_perlu_perbaikan' => $s['akun_tidak_lengkap'],
+                'akun_belum_dinilai' => $s['akun_belum_dinilai'],
+                'akun_tidak_ada_bukti' => $s['akun_belum_ada_bukti'],
+                'anggaran_lengkap' => $s['anggaran_lengkap'] + $s['anggaran_belum_dibelanjakan'],
+                'anggaran_perlu_perbaikan' => $s['anggaran_perlu_perbaikan'],
+                'anggaran_belum_dinilai' => $s['anggaran_belum_dinilai'],
+                'anggaran_tidak_ada_bukti' => $s['anggaran_belum_ada_bukti'],
                 'persentase' => $persentase,
             ];
         });
+
+        $sortDirection = $request->input('sort_kelengkapan');
+        if (!in_array($sortDirection, ['asc', 'desc'], true)) {
+            $sortDirection = null;
+        }
+        if ($sortDirection !== null) {
+            $opdSummaries = $opdSummaries
+                ->sortBy('persentase', SORT_NUMERIC, $sortDirection === 'desc')
+                ->values();
+        }
 
         $totalAnggaranSemua = $opdSummaries->sum('total_anggaran');
         $totalSp2dSemua = $opdSummaries->sum('total_sp2d');
@@ -79,6 +114,7 @@ class SpjController extends Controller
 
         return view('spj.upload', [
             'mode' => 'opd_list',
+            'sortDirection' => $sortDirection,
             'opdSummaries' => $opdSummaries,
             'totalAnggaranSemua' => $totalAnggaranSemua,
             'totalSp2dSemua' => $totalSp2dSemua,
@@ -157,6 +193,10 @@ class SpjController extends Controller
 
         $selectedOpd = null;
 
+        if ($isAdminInspektorat && $request->filled('irban_id')) {
+            $sp2dQuery->whereIn('opd_id', AuditorOpdAssignment::where('user_id', $request->input('irban_id'))->select('opd_id'));
+        }
+
         if ($isAdminInspektorat) {
             if ($request->filled('opd_id')) {
                 $sp2dQuery->where('opd_id', $request->input('opd_id'));
@@ -178,16 +218,33 @@ class SpjController extends Controller
         }
 
         if ($request->filled('tahun')) {
-            $sp2dQuery->whereYear('tanggal', $request->input('tahun'));
+            $sp2dQuery->where('tahun', (int) $request->input('tahun'));
         }
 
         if ($request->filled('bulan')) {
-            $sp2dQuery->whereMonth('tanggal', $request->input('bulan'));
+            if ($request->filled('tahun')) {
+                $start = sprintf('%04d-%02d-01', (int) $request->input('tahun'), (int) $request->input('bulan'));
+                $end = date('Y-m-t', strtotime($start));
+                $sp2dQuery->whereBetween('tanggal', [$start, $end]);
+            } else {
+                $sp2dQuery->whereMonth('tanggal', $request->input('bulan'));
+            }
         }
 
         if ($request->filled('triwulan')) {
             $sp2dQuery->where('triwulan', $request->input('triwulan'));
         }
+
+        // Hitung statistik SEBELUM filter status diterapkan agar ringkasan KPI & progres
+        // tetap akurat menampilkan keseluruhan SP2D pada OPD/periode terpilih.
+        $statsBase = (clone $sp2dQuery)->setEagerLoads([]);
+        $totalSp2dCount = (clone $statsBase)->count();
+        $reviewedCount = (clone $statsBase)->whereHas('spj', fn ($q) => $q->where('status', 'reviewed'))->count();
+        $prosesCount = (clone $statsBase)
+            ->whereHas('spj', fn ($q) => $q->whereIn('status', ['submitted', 'in_review']))
+            ->whereDoesntHave('spj', fn ($q) => $q->where('status', 'reviewed'))
+            ->count();
+        $belumCount = (clone $statsBase)->whereDoesntHave('spj')->count();
 
         if ($request->filled('status')) {
             $statusFilter = $request->input('status');
@@ -203,13 +260,6 @@ class SpjController extends Controller
 
         $sp2dQuery->orderBy('tanggal', 'desc');
 
-        // Statistik dihitung dari seluruh data yang cocok filter (bukan hanya halaman aktif)
-        $statsSp2ds = (clone $sp2dQuery)->get();
-        $totalSp2dCount = $statsSp2ds->count();
-        $reviewedCount = $statsSp2ds->filter(fn ($s) => optional($s->spj->first())->status === 'reviewed')->count();
-        $prosesCount = $statsSp2ds->filter(fn ($s) => in_array(optional($s->spj->first())->status, ['submitted', 'in_review'], true))->count();
-        $belumCount = $statsSp2ds->filter(fn ($s) => !$s->spj->first())->count();
-
         $perPageOptions = [10, 20, 50, 100];
         $perPageInput = (string) $request->input('per_page', '20');
 
@@ -223,11 +273,18 @@ class SpjController extends Controller
             $sp2ds = $sp2dsPaginator->getCollection();
         }
 
-        $availableYears = Sp2d::pluck('tanggal')
-            ->map(fn ($tanggal) => $tanggal->format('Y'))
-            ->unique()
-            ->sortDesc()
-            ->values();
+        $availableYears = app(SpjProgressService::class)->availableYears();
+
+        $selectedOpdIrbans = collect();
+        if ($selectedOpd) {
+            $selectedOpdIrbans = AuditorOpdAssignment::with('user:id,name,jabatan')
+                ->where('opd_id', $selectedOpd->id)
+                ->get()
+                ->map(fn ($assignment) => trim((string) ($assignment->user?->jabatan ?: $assignment->user?->name)))
+                ->filter()
+                ->unique()
+                ->values();
+        }
 
         return view('spj.upload', [
             'mode' => 'sp2d_list',
@@ -242,6 +299,7 @@ class SpjController extends Controller
             'availableYears' => $availableYears,
             'showOpdFilter' => $showOpdFilter,
             'selectedOpd' => $selectedOpd,
+            'selectedOpdIrbans' => $selectedOpdIrbans,
         ]);
     }
 
@@ -293,16 +351,26 @@ class SpjController extends Controller
             return back()->with('error', 'SP2D tidak valid.');
         }
 
-        // Create SPJ (satu record mewakili keseluruhan SP2D)
-        $spj = Spj::create([
-            'sp2d_id' => $sp2d->id,
-            'opd_id' => $sp2d->opd_id,
-            'sp2d_budget_code_id' => null,
-            'nomor_spj' => $sp2d->nomor_sp2d,
-            'tanggal' => now()->format('Y-m-d'),
-            'jumlah' => $sp2d->jumlah_total,
-            'status' => 'submitted',
-        ]);
+        // Cegah pembuatan record SPJ ganda untuk SP2D yang sama (double-click / submit bersamaan)
+        $spj = DB::transaction(function () use ($sp2d) {
+            if (Spj::where('sp2d_id', $sp2d->id)->lockForUpdate()->exists()) {
+                return null;
+            }
+
+            return Spj::create([
+                'sp2d_id' => $sp2d->id,
+                'opd_id' => $sp2d->opd_id,
+                'sp2d_budget_code_id' => null,
+                'nomor_spj' => $sp2d->nomor_sp2d,
+                'tanggal' => now()->format('Y-m-d'),
+                'jumlah' => $sp2d->jumlah_total,
+                'status' => 'submitted',
+            ]);
+        });
+
+        if (!$spj) {
+            return back()->with('error', 'SP2D ini sudah memiliki data SPJ. Gunakan tombol Reviu/Tambah file jika ingin menambahkan dokumen.');
+        }
 
         // Simpan file scan SP2D
         foreach ($request->file('sp2d_scan', []) as $file) {
@@ -385,6 +453,22 @@ class SpjController extends Controller
             $catatanReviu = $request->input('catatan_reviu', []);
             $statusBukti = $request->input('status_bukti', []);
 
+            $uploadedCodeIds = SpjDocument::where('spj_id', $spj->id)
+                ->where('document_type', 'bukti_belanja')
+                ->whereNotNull('sp2d_budget_code_id')
+                ->pluck('sp2d_budget_code_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->all();
+            $uploadedCodeSet = array_flip($uploadedCodeIds);
+
+            foreach ($budgetCodeIds as $budgetCodeId) {
+                $status = $statusBukti[$budgetCodeId] ?? null;
+                if (isset($uploadedCodeSet[(int) $budgetCodeId]) && !in_array($status, ['lengkap', 'tidak_lengkap'], true)) {
+                    return back()->with('error', 'Semua bukti yang telah diupload wajib ditentukan statusnya (Lengkap atau Tidak Lengkap) sebelum menyimpan status reviu.');
+                }
+            }
+
             foreach ($budgetCodeIds as $budgetCodeId) {
                 $catatan = trim((string) ($catatanReviu[$budgetCodeId] ?? ''));
                 $status = $statusBukti[$budgetCodeId] ?? null;
@@ -437,7 +521,7 @@ class SpjController extends Controller
         $user = auth()->user();
         $spj = $document->spj()->with('opd')->firstOrFail();
 
-        $authorized = $user->hasRole('admin') || $user->hasRole('inspektur');
+        $authorized = $user->canViewAllOpds();
 
         if (!$authorized && $user->isIrbanLike()) {
             $authorized = AuditorOpdAssignment::where('user_id', $user->irbanScopeUserId())
@@ -460,6 +544,160 @@ class SpjController extends Controller
         }
 
         return Storage::disk($disk)->response($document->file_path, $document->file_name);
+    }
+
+    /**
+     * Ambil informasi jumlah halaman file PDF untuk fitur Potong Halaman PDF.
+     */
+    public function pdfInfo(SpjDocument $document)
+    {
+        $spj = $document->spj()->firstOrFail();
+        $this->authorizeManageSpj($spj);
+
+        $disk = Storage::disk('local')->exists($document->file_path) ? 'local' : 'public';
+        if (!Storage::disk($disk)->exists($document->file_path)) {
+            return response()->json(['message' => 'File tidak ditemukan di server.'], 404);
+        }
+
+        $isPdf = strtolower(pathinfo($document->file_name, PATHINFO_EXTENSION)) === 'pdf'
+            || str_contains(strtolower((string) $document->file_type), 'pdf');
+        if (!$isPdf) {
+            return response()->json(['message' => 'Fitur potong halaman hanya mendukung file PDF.'], 422);
+        }
+
+        try {
+            $fpdi = new \setasign\Fpdi\Fpdi();
+            $pageCount = $fpdi->setSourceFile(Storage::disk($disk)->path($document->file_path));
+
+            return response()->json([
+                'file_name' => $document->file_name,
+                'page_count' => $pageCount,
+                'is_reviewed' => $spj->status === 'reviewed',
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'PDF ini menggunakan kompresi yang tidak didukung FPDI (' . $e->getMessage() . ').',
+            ], 422);
+        }
+    }
+
+    /**
+     * Potong/ekstrak halaman tertentu dari file PDF (mis. halaman terakhir saja),
+     * lalu langsung mengganti file dokumen tersebut atau mengunduh hasil potongannya.
+     */
+    public function trimPdf(Request $request, SpjDocument $document)
+    {
+        $spj = $document->spj()->firstOrFail();
+        $this->authorizeManageSpj($spj);
+
+        $validated = $request->validate([
+            'mode' => 'required|in:last,first,custom',
+            'pages' => 'nullable|string|max:120',
+            'action' => 'required|in:replace,download',
+        ]);
+
+        if ($validated['action'] === 'replace' && $spj->status === 'reviewed') {
+            return response()->json([
+                'message' => 'SPJ yang sudah selesai direviu tidak dapat diubah. Gunakan opsi Download Hasil Potongan.',
+            ], 422);
+        }
+
+        $disk = Storage::disk('local')->exists($document->file_path) ? 'local' : 'public';
+        if (!Storage::disk($disk)->exists($document->file_path)) {
+            return response()->json(['message' => 'File tidak ditemukan di server.'], 404);
+        }
+
+        $fullPath = Storage::disk($disk)->path($document->file_path);
+
+        try {
+            $fpdi = new \setasign\Fpdi\Fpdi();
+            $pageCount = $fpdi->setSourceFile($fullPath);
+
+            $selectedPages = match ($validated['mode']) {
+                'last' => [$pageCount],
+                'first' => [1],
+                default => $this->parsePdfPageSpec((string) ($validated['pages'] ?? ''), $pageCount),
+            };
+
+            if (empty($selectedPages)) {
+                return response()->json([
+                    'message' => "Format halaman tidak valid. Masukkan angka antara 1 sampai {$pageCount} (contoh: {$pageCount} atau 1, 3-5).",
+                ], 422);
+            }
+
+            foreach ($selectedPages as $pageNo) {
+                $tplId = $fpdi->importPage($pageNo);
+                $size = $fpdi->getTemplateSize($tplId);
+                $fpdi->AddPage($size['orientation'], [$size['width'], $size['height']]);
+                $fpdi->useTemplate($tplId);
+            }
+
+            $outputBinary = $fpdi->Output('S');
+        } catch (\Throwable $e) {
+            return response()->json([
+                'message' => 'Gagal memproses PDF: ' . $e->getMessage(),
+            ], 422);
+        }
+
+        $pageLabel = implode(',', $selectedPages);
+
+        if ($validated['action'] === 'download') {
+            $baseName = pathinfo($document->file_name, PATHINFO_FILENAME);
+            $downloadName = "{$baseName}_hal_{$pageLabel}.pdf";
+
+            return response($outputBinary, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="' . str_replace('"', '', $downloadName) . '"',
+            ]);
+        }
+
+        Storage::disk($disk)->put($document->file_path, $outputBinary);
+        $document->update(['size' => strlen($outputBinary)]);
+
+        ActivityLogger::log(
+            'update',
+            'spj_document',
+            "Memotong PDF '{$document->file_name}' pada SPJ #{$spj->nomor_spj} (mengambil halaman: {$pageLabel} dari {$pageCount} halaman)",
+            $document
+        );
+
+        return response()->json([
+            'message' => "PDF berhasil dipotong (halaman {$pageLabel} dari {$pageCount}) dan file dokumen telah diperbarui.",
+        ]);
+    }
+
+    /**
+     * Parse spesifikasi halaman seperti "1, 3-5, 10" menjadi array nomor halaman unik terurut.
+     *
+     * @return array<int, int>
+     */
+    protected function parsePdfPageSpec(string $spec, int $maxPage): array
+    {
+        $pages = [];
+        $parts = array_filter(array_map('trim', explode(',', $spec)));
+
+        foreach ($parts as $part) {
+            if (preg_match('/^(\d+)\s*-\s*(\d+)$/', $part, $m)) {
+                $start = (int) $m[1];
+                $end = (int) $m[2];
+                if ($start < 1 || $end > $maxPage || $start > $end) {
+                    return [];
+                }
+                for ($p = $start; $p <= $end; $p++) {
+                    $pages[$p] = $p;
+                }
+            } elseif (preg_match('/^\d+$/', $part)) {
+                $p = (int) $part;
+                if ($p < 1 || $p > $maxPage) {
+                    return [];
+                }
+                $pages[$p] = $p;
+            } else {
+                return [];
+            }
+        }
+
+        return array_values($pages);
     }
 
     /**
@@ -546,9 +784,10 @@ class SpjController extends Controller
         $sp2d = $spj->sp2d()->with('budgetCodes')->first();
         $budgetCodeIds = $sp2d ? $sp2d->budgetCodes->pluck('id')->all() : [];
 
+        $added = [];
         foreach ($request->file('sp2d_scan', []) as $file) {
             $path = $file->store("spj/{$spj->id}/sp2d_scan", 'local');
-            SpjDocument::create([
+            $added[] = SpjDocument::create([
                 'spj_id' => $spj->id,
                 'sp2d_budget_code_id' => null,
                 'document_type' => 'sp2d_scan',
@@ -567,7 +806,7 @@ class SpjController extends Controller
 
             foreach ($files as $file) {
                 $path = $file->store("spj/{$spj->id}/bukti_belanja/{$budgetCodeId}", 'local');
-                SpjDocument::create([
+                $added[] = SpjDocument::create([
                     'spj_id' => $spj->id,
                     'sp2d_budget_code_id' => $budgetCodeId,
                     'document_type' => 'bukti_belanja',
@@ -582,7 +821,7 @@ class SpjController extends Controller
 
         foreach ($request->file('bukti_belanja_gabungan', []) as $file) {
             $path = $file->store("spj/{$spj->id}/bukti_belanja/gabungan", 'local');
-            SpjDocument::create([
+            $added[] = SpjDocument::create([
                 'spj_id' => $spj->id,
                 'sp2d_budget_code_id' => null,
                 'document_type' => 'bukti_belanja',
@@ -596,7 +835,7 @@ class SpjController extends Controller
 
         foreach ($request->file('dokumen_lainnya', []) as $file) {
             $path = $file->store("spj/{$spj->id}/lainnya", 'local');
-            SpjDocument::create([
+            $added[] = SpjDocument::create([
                 'spj_id' => $spj->id,
                 'sp2d_budget_code_id' => null,
                 'document_type' => 'lainnya',
@@ -612,7 +851,14 @@ class SpjController extends Controller
         ActivityLogger::log('update', 'spj', "Menambahkan dokumen SPJ #{$spj->nomor_spj}", $spj);
 
         return $request->wantsJson()
-            ? response()->json(['message' => $message])
+            ? response()->json([
+                'message' => $message,
+                'documents' => array_map(fn (SpjDocument $doc) => [
+                    'id' => $doc->id,
+                    'name' => $doc->file_name,
+                    'url' => route('spj.documents.download', $doc->id),
+                ], $added),
+            ])
             : back()->with('success', $message);
     }
 
@@ -677,17 +923,51 @@ class SpjController extends Controller
                 $status = null;
             }
 
+            $hasGabunganBukti = SpjDocument::where('spj_id', $spj->id)
+                ->where('document_type', 'bukti_belanja')
+                ->whereNull('sp2d_budget_code_id')
+                ->exists();
+
+            if ($hasGabunganBukti && !in_array($status, ['lengkap', 'tidak_lengkap'], true)) {
+                return back()->with('error', 'Bukti yang telah diupload wajib ditentukan statusnya (Lengkap atau Tidak Lengkap) sebelum menyimpan status reviu.');
+            }
+
             if ($catatan === '' && $status === null) {
                 SpjFinding::where('spj_id', $spj->id)->whereNull('sp2d_budget_code_id')->delete();
             } else {
-                SpjFinding::updateOrCreate(
+                $finding = SpjFinding::updateOrCreate(
                     ['spj_id' => $spj->id, 'sp2d_budget_code_id' => null],
                     ['finding_type' => 'note', 'status_bukti' => $status, 'description' => $catatan, 'created_by' => $user->id]
                 );
+                SpjFinding::where('spj_id', $spj->id)
+                    ->whereNull('sp2d_budget_code_id')
+                    ->where('id', '!=', $finding->id)
+                    ->delete();
             }
+
+            // Hapus temuan per-akun yang sudah tidak berlaku agar tidak bentrok dengan mode gabungan
+            SpjFinding::where('spj_id', $spj->id)
+                ->whereNotNull('sp2d_budget_code_id')
+                ->delete();
         } else {
             $catatanReviu = $request->input('catatan_reviu', []);
             $statusBukti = $request->input('status_bukti', []);
+
+            $uploadedCodeIds = SpjDocument::where('spj_id', $spj->id)
+                ->where('document_type', 'bukti_belanja')
+                ->whereNotNull('sp2d_budget_code_id')
+                ->pluck('sp2d_budget_code_id')
+                ->map(fn ($id) => (int) $id)
+                ->unique()
+                ->all();
+            $uploadedCodeSet = array_flip($uploadedCodeIds);
+
+            foreach ($budgetCodeIds as $budgetCodeId) {
+                $status = $statusBukti[$budgetCodeId] ?? null;
+                if (isset($uploadedCodeSet[(int) $budgetCodeId]) && !in_array($status, ['lengkap', 'tidak_lengkap'], true)) {
+                    return back()->with('error', 'Semua bukti yang telah diupload wajib ditentukan statusnya (Lengkap atau Tidak Lengkap) sebelum menyimpan status reviu.');
+                }
+            }
 
             foreach ($budgetCodeIds as $budgetCodeId) {
                 $catatan = trim((string) ($catatanReviu[$budgetCodeId] ?? ''));
@@ -701,14 +981,22 @@ class SpjController extends Controller
                     continue;
                 }
 
-                SpjFinding::updateOrCreate(
+                $finding = SpjFinding::updateOrCreate(
                     ['spj_id' => $spj->id, 'sp2d_budget_code_id' => $budgetCodeId],
                     ['finding_type' => 'note', 'status_bukti' => $status, 'description' => $catatan, 'created_by' => $user->id]
                 );
+                SpjFinding::where('spj_id', $spj->id)
+                    ->where('sp2d_budget_code_id', $budgetCodeId)
+                    ->where('id', '!=', $finding->id)
+                    ->delete();
             }
+            // Hapus temuan gabungan yang sudah tidak berlaku agar tidak bentrok dengan mode per-akun
+            SpjFinding::where('spj_id', $spj->id)
+                ->whereNull('sp2d_budget_code_id')
+                ->delete();
         }
 
-        $spj->update([
+        Spj::where('sp2d_id', $spj->sp2d_id)->update([
             'status' => $validated['status'],
             'reviewed_by' => $user->id,
             'reviewed_at' => now(),

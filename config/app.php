@@ -15,6 +15,8 @@ return [
 
     'name' => env('APP_NAME', 'Laravel'),
 
+    'login_theme' => env('LOGIN_THEME', 'natal'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Environment
