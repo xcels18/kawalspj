@@ -155,7 +155,7 @@
                         $hasMasterMenu = $u->can('manage_opd') || $u->can('manage_sp2d') || $u->can('manage_review_guide');
                         $hasSpjMenu = $u->hasRole('sekretaris') || $u->canAny(['upload_spj', 'review_spj']) || $u->can('propose_billing_recommendation') || $u->can('review_billing_recommendation') || $u->can('view_aklap_display');
                         $hasReportMenu = $u->can('view_reports') && $u->can('export_reports');
-                        $hasAdminMenu = $u->can('manage_users') || $u->can('compile_spj') || $u->can('view_audit_trail');
+                        $hasAdminMenu = $u->hasRole('admin') || $u->can('manage_users') || $u->can('compile_spj') || $u->can('view_audit_trail');
                     @endphp
 
                     {{-- Grup 1: Menu Utama --}}
@@ -331,6 +331,12 @@
                             <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
                         </svg>
                         <span>Backup Aplikasi</span>
+                    </a>
+                    <a href="{{ route('pengumuman.edit') }}" class="nav-link {{ request()->routeIs('pengumuman.*') ? 'nav-active' : '' }}">
+                        <svg class="nav-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 9h5l12-5v16L8 15H3zM8 9v6m-3 0 2 6h4l-2-6"/>
+                        </svg>
+                        <span>Pengumuman</span>
                     </a>
                     @endrole
 

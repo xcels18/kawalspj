@@ -162,18 +162,15 @@ class AklapDisplayController extends Controller
         $rows = [];
         $terbitCount = 0;
         $pendingCount = 0;
+        $minEligibilityPercent = BillingRecommendation::currentMinEligibilityPercent();
         $layakBelumAjukanCount = 0;
         $belumLayakCount = 0;
 
         foreach ($opds as $opd) {
             $s = $statsByOpd[$opd->id] ?? $progressService->emptyOpdStats();
-            $persentase = $s['total_akun'] > 0
-                ? round(($s['akun_dengan_bukti'] / $s['total_akun']) * 100, 1)
-                : 0.0;
-
-            $isEligible = $s['total_sp2d'] > 0
-                && $s['total_akun'] > 0
-                && $persentase > BillingRecommendation::MIN_ELIGIBILITY_PERCENT;
+            $s = BillingRecommendation::evaluateCompletion($s, $minEligibilityPercent);
+            $persentase = $s['persentase'];
+            $isEligible = $s['is_eligible'];
 
             $rec = $recsByOpd->get($opd->id);
 
@@ -220,8 +217,8 @@ class AklapDisplayController extends Controller
         // Urutan klasemen balapan:
         // 1. Rekomendasi Terbit (tercepat disetujui berada di Podium teratas)
         // 2. Menunggu Telaah Inspektur (capaian tertinggi dulu)
-        // 3. Layak > 80% belum diajukan (capaian tertinggi dulu)
-        // 4. Belum Layak <= 80% (capaian tertinggi dulu)
+        // 3. Layak >= 80% belum diajukan (capaian tertinggi dulu)
+        // 4. Belum Layak < 80% (capaian tertinggi dulu)
         usort($rows, function ($a, $b) {
             if ($a['sort_tier'] !== $b['sort_tier']) {
                 return $a['sort_tier'] <=> $b['sort_tier'];

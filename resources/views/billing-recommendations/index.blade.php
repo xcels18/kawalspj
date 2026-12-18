@@ -324,7 +324,7 @@
                             <span>{{ $cakupanLabel }}</span>
                         </div>
                         <h2>{{ $periodeLabel }}</h2>
-                        <p class="billing-rule">Irban dapat mengajukan OPD dengan capaian kumulatif <strong>di atas {{ $minEligibilityLabel }}%</strong>.
+                        <p class="billing-rule">Irban dapat mengajukan OPD jika <strong>minimal {{ $minEligibilityLabel }}% dari seluruh akun belanja</strong> berstatus Lengkap.
                             Inspektur menelaah pengajuan atau menerbitkan rekomendasi melalui diskresi.</p>
                         @if ($canReview)
                             <form method="POST" action="{{ route('billing-recommendations.update-threshold') }}"
@@ -355,15 +355,15 @@
                         <div>
                             <h3>OPD memenuhi ambang</h3>
                             <p>{{ $eligibleCount }} dari {{ $opdCandidates->count() }} OPD</p>
-                            <span>Capaian &gt; {{ $minEligibilityLabel }}%</span>
+                            <span>Capaian &ge; {{ $minEligibilityLabel }}%</span>
                         </div>
                     </div>
                 </header>
                 <dl class="overview-metrics">
                     <div data-tone="amber"><dt>Menunggu telaah</dt><dd>{{ $kpi->pending }}<small>Antrean Inspektur</small></dd></div>
                     <div data-tone="green"><dt>Rekomendasi terbit</dt><dd>{{ $kpi->approved }}<small>{{ $periodeLabel }}</small></dd></div>
-                    <div data-tone="blue"><dt>OPD layak</dt><dd>{{ $eligibleCount }}<small>Capaian &gt; {{ $minEligibilityLabel }}%</small></dd></div>
-                    <div data-tone="rose"><dt>OPD belum layak</dt><dd>{{ $ineligibleCount }}<small>Capaian &le; {{ $minEligibilityLabel }}%</small></dd></div>
+                    <div data-tone="blue"><dt>OPD layak</dt><dd>{{ $eligibleCount }}<small>Capaian &ge; {{ $minEligibilityLabel }}%</small></dd></div>
+                    <div data-tone="rose"><dt>OPD belum layak</dt><dd>{{ $ineligibleCount }}<small>Capaian &lt; {{ $minEligibilityLabel }}%</small></dd></div>
                 </dl>
             </section>
 
@@ -470,7 +470,7 @@
                                             @endif
                                         </td>
                                         <td data-label="Capaian" class="text-center whitespace-nowrap">
-                                            <span class="simbebas-badge {{ $rec->persentase_capaian > 80 ? 'simbebas-badge-sage' : 'simbebas-badge-amber' }}">
+                                            <span class="simbebas-badge {{ !$rec->isDiscretion() ? 'simbebas-badge-sage' : 'simbebas-badge-amber' }}">
                                                 {{ number_format($rec->persentase_capaian, 1) }}%
                                             </span>
                                         </td>
@@ -535,7 +535,7 @@
                         <div>
                             Menampilkan seluruh OPD untuk <strong style="color: #1e3a5f;">{{ $cakupanLabel }} {{ $tahun }}</strong>
                             @if ($canReview)
-                                &bull; <span class="text-amber-700 font-semibold">Inspektur dapat menerbitkan rekomendasi diskresi bagi OPD &le; {{ $minEligibilityLabel }}%.</span>
+                                &bull; <span class="text-amber-700 font-semibold">Inspektur dapat menerbitkan rekomendasi diskresi bagi OPD &lt; {{ $minEligibilityLabel }}%.</span>
                             @endif
                         </div>
                         <div class="w-full sm:w-72">
@@ -566,13 +566,13 @@
                                             'pct' => $row->persentase,
                                             'sp2d' => $row->total_sp2d,
                                             'akun' => $row->total_akun,
-                                            'bukti' => $row->akun_dengan_bukti,
+                                            'bukti' => $row->akun_lengkap,
                                             'anggaran' => 'Rp ' . number_format($row->total_anggaran, 0, ',', '.'),
                                             'lengkap' => $row->akun_lengkap,
                                             'tidakLengkap' => $row->akun_perlu_perbaikan,
                                             'belumDinilai' => $row->akun_belum_dinilai,
                                             'tidakAdaBukti' => $row->akun_tidak_ada_bukti,
-                                            'rpLengkap' => 'Rp ' . number_format($row->anggaran_lengkap + $row->anggaran_belum_dibelanjakan, 0, ',', '.'),
+                                            'rpLengkap' => 'Rp ' . number_format($row->anggaran_lengkap, 0, ',', '.'),
                                             'rpTidakLengkap' => 'Rp ' . number_format($row->anggaran_tidak_lengkap, 0, ',', '.'),
                                             'rpTidakAdaBukti' => 'Rp ' . number_format($row->anggaran_belum_ada_bukti, 0, ',', '.'),
                                         ];
@@ -583,7 +583,7 @@
                                         <td data-label="Nama OPD">
                                             <div class="font-semibold" style="color: #1e3a5f;">{{ $row->opd->nama_opd }}</div>
                                             <div class="text-xs mt-0.5" style="color: #738194;">
-                                                {{ $row->total_sp2d }} SP2D &bull; {{ $row->akun_dengan_bukti }}/{{ $row->total_akun }} akun tuntas
+                                                {{ $row->total_sp2d }} SP2D &bull; {{ $row->akun_lengkap }}/{{ $row->total_akun }} akun lengkap
                                             </div>
                                         </td>
                                         <td data-label="Dana Cair (SP2D)" class="text-right font-mono text-xs whitespace-nowrap" style="color: #24364a;">
@@ -635,19 +635,19 @@
                                                 </button>
                                             @elseif ($row->is_eligible)
                                                 <span class="simbebas-badge simbebas-badge-sage">
-                                                    Layak (&gt; {{ $minEligibilityLabel }}%) &bull; Menunggu Irban
+                                                    Layak (&ge; {{ $minEligibilityLabel }}%) &bull; Menunggu Irban
                                                 </span>
                                             @elseif ($canReview)
                                                 <button type="button"
                                                     data-opd="{{ json_encode($opdModalPayload) }}"
                                                     @click="openDiscretionModal(JSON.parse($el.dataset.opd))"
                                                     class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold bg-amber-500 text-slate-950 hover:bg-amber-600 transition-colors"
-                                                    title="Kewenangan diskresi Inspektur untuk OPD dengan capaian &le; {{ $minEligibilityLabel }}%">
+                                                    title="Kewenangan diskresi Inspektur untuk OPD dengan capaian &lt; {{ $minEligibilityLabel }}%">
                                                     Terbitkan (Diskresi)
                                                 </button>
                                             @else
                                                 <span class="simbebas-badge simbebas-badge-rose">
-                                                    Belum Layak (&le; {{ $minEligibilityLabel }}%)
+                                                    Belum Layak (&lt; {{ $minEligibilityLabel }}%)
                                                 </span>
                                             @endif
                                         </td>
@@ -799,11 +799,11 @@
                         </table>
                     </div>
                 </div>
-                {{-- TAB 5: OPD Belum Bisa Dapat Rekomendasi (<= 80%) --}}
+                {{-- TAB 5: OPD Belum Bisa Dapat Rekomendasi (< 80%) --}}
                 <div x-show="activeTab === 'belum_layak'" style="display:none;">
                     <div class="simbebas-tab-intro">
                         <div>
-                            Daftar OPD dengan capaian kumulatif <strong class="text-rose-700">&le; {{ $minEligibilityLabel }}%</strong> pada <strong style="color: #1e3a5f;">{{ $cakupanLabel }} {{ $tahun }}</strong> yang belum memenuhi syarat pengajuan Irban.
+                            Daftar OPD dengan capaian kumulatif <strong class="text-rose-700">&lt; {{ $minEligibilityLabel }}%</strong> pada <strong style="color: #1e3a5f;">{{ $cakupanLabel }} {{ $tahun }}</strong> yang belum memenuhi syarat pengajuan Irban.
                         </div>
                         <div class="w-full sm:w-72">
                             <input type="text" aria-label="Cari nama OPD" x-model="opdSearch" placeholder="Cari nama OPD..."
@@ -834,13 +834,13 @@
                                             'pct' => $row->persentase,
                                             'sp2d' => $row->total_sp2d,
                                             'akun' => $row->total_akun,
-                                            'bukti' => $row->akun_dengan_bukti,
+                                            'bukti' => $row->akun_lengkap,
                                             'anggaran' => 'Rp ' . number_format($row->total_anggaran, 0, ',', '.'),
                                             'lengkap' => $row->akun_lengkap,
                                             'tidakLengkap' => $row->akun_perlu_perbaikan,
                                             'belumDinilai' => $row->akun_belum_dinilai,
                                             'tidakAdaBukti' => $row->akun_tidak_ada_bukti,
-                                            'rpLengkap' => 'Rp ' . number_format($row->anggaran_lengkap + $row->anggaran_belum_dibelanjakan, 0, ',', '.'),
+                                            'rpLengkap' => 'Rp ' . number_format($row->anggaran_lengkap, 0, ',', '.'),
                                             'rpTidakLengkap' => 'Rp ' . number_format($row->anggaran_tidak_lengkap, 0, ',', '.'),
                                             'rpTidakAdaBukti' => 'Rp ' . number_format($row->anggaran_belum_ada_bukti, 0, ',', '.'),
                                         ];
@@ -851,7 +851,7 @@
                                         <td data-label="Nama OPD">
                                             <div class="font-semibold" style="color: #1e3a5f;">{{ $row->opd->nama_opd }}</div>
                                             <div class="text-xs mt-0.5" style="color: #738194;">
-                                                {{ $row->total_sp2d }} SP2D &bull; {{ $row->akun_dengan_bukti }}/{{ $row->total_akun }} akun tuntas
+                                                {{ $row->total_sp2d }} SP2D &bull; {{ $row->akun_lengkap }}/{{ $row->total_akun }} akun lengkap
                                             </div>
                                         </td>
                                         <td data-label="Dana Cair (SP2D)" class="text-right font-mono text-xs whitespace-nowrap" style="color: #24364a;">
@@ -880,7 +880,7 @@
                                                 </button>
                                             @else
                                                 <span class="simbebas-badge simbebas-badge-rose">
-                                                    Belum Layak (&le; {{ $minEligibilityLabel }}%)
+                                                    Belum Layak (&lt; {{ $minEligibilityLabel }}%)
                                                 </span>
                                             @endif
                                         </td>
@@ -888,7 +888,7 @@
                                 @empty
                                     <tr>
                                         <td colspan="6" class="text-center font-medium" style="padding: 40px 20px; color: #438268;">
-                                            Seluruh OPD sudah memenuhi syarat (&gt; {{ $minEligibilityLabel }}%) atau telah mendapatkan rekomendasi pada periode ini.
+                                            Seluruh OPD sudah memenuhi syarat (&ge; {{ $minEligibilityLabel }}%) atau telah mendapatkan rekomendasi pada periode ini.
                                         </td>
                                     </tr>
                                 @endforelse
@@ -936,11 +936,11 @@
                                 <div class="text-lg font-extrabold text-slate-900 font-mono mt-0.5" x-text="selected.anggaran"></div>
                                 <div class="text-xs text-slate-500 mt-0.5">
                                     <strong x-text="selected.sp2d + ' SP2D'"></strong> &bull;
-                                    <strong x-text="selected.bukti + ' / ' + selected.akun"></strong> akun tuntas
+                                    <strong x-text="selected.bukti + ' / ' + selected.akun"></strong> akun lengkap
                                 </div>
                             </div>
                             <div class="text-right">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Memenuhi Syarat (&gt; {{ $minEligibilityLabel }}%)</span>
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">Memenuhi Syarat (&ge; {{ $minEligibilityLabel }}%)</span>
                                 <div class="text-2xl font-extrabold text-emerald-600 mt-1" x-text="Number(selected.pct).toFixed(1) + '%'"></div>
                             </div>
                         </div>
@@ -1011,7 +1011,7 @@
 
                         <div class="rounded-xl bg-amber-50 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <div class="text-xs font-bold text-amber-900">Capaian OPD ini masih di bawah ambang batas (&le; {{ $minEligibilityLabel }}%)</div>
+                                <div class="text-xs font-bold text-amber-900">Capaian OPD ini masih di bawah ambang batas (&lt; {{ $minEligibilityLabel }}%)</div>
                                 <div class="text-xs text-amber-800 mt-0.5">
                                     Dana Cair: <strong class="font-mono" x-text="selected.anggaran"></strong> &bull;
                                     Lengkap: <strong x-text="selected.lengkap"></strong> &bull;

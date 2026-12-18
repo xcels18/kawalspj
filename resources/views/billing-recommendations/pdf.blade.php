@@ -239,14 +239,14 @@
             <td class="indent"></td>
             <td class="lbl">Capaian Kelengkapan SPJ</td>
             <td class="sep">:</td>
-            <td>{{ number_format($recommendation->persentase_capaian, 1) }}% ({{ $recommendation->akun_dengan_bukti }} dari {{ $recommendation->total_akun }} akun belanja)</td>
+            <td>{{ number_format($recommendation->persentase_capaian, 1) }}% ({{ $recommendation->akun_lengkap }} dari {{ $recommendation->total_akun }} akun belanja)</td>
         </tr>
         @endunless
         <tr>
             <td class="indent"></td>
             <td class="lbl">Keterangan</td>
             <td class="sep">:</td>
-            <td class="val">{{ $isDiskresi ? 'Disetujui berdasarkan diskresi Inspektur Daerah' : 'Layak / Memenuhi syarat kelengkapan (> ' . $thresholdLabel . '%)' }}</td>
+            <td class="val">{{ $isDiskresi ? 'Disetujui berdasarkan diskresi Inspektur Daerah' : 'Layak / Memenuhi syarat kelengkapan (minimal ' . $thresholdLabel . '%)' }}</td>
         </tr>
         @if ($recommendation->catatan_inspektur)
         <tr>

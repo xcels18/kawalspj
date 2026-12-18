@@ -1,3 +1,4 @@
+@php($announcement = $previewContent ?? \App\Models\AppSetting::loginAnnouncement())
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
@@ -378,49 +379,49 @@
             </svg>
         </div>
 
-        <p class="spj-xmas-calligraphy">Selamat Hari Natal &amp; Tahun Baru</p>
-        <p class="spj-xmas-wish">
-            Semoga damai, kasih, dan sukacita Natal senantiasa menyertai seluruh jajaran OPD &amp; Inspektorat.
+        <p class="spj-xmas-calligraphy" data-announcement-field="salam">{{ $announcement['salam'] }}</p>
+        <p class="spj-xmas-wish" data-announcement-field="pesan_pembuka">
+            {{ $announcement['pesan_pembuka'] }}
         </p>
 
         <div class="spj-gold-divider" aria-hidden="true"><span>&#10022;</span></div>
 
-        <div class="spj-announcement-eyebrow">Pembaruan Sistem KawalSPJ</div>
-        <h2 id="spjAnnouncementTitle">Pembaruan Fitur, Benchmarking &amp; Desain</h2>
-        <p class="spj-announcement-sub">Inspektorat Daerah Kabupaten Puncak Jaya &middot; Tahun Anggaran {{ date('Y') }}</p>
+        <div class="spj-announcement-eyebrow" data-announcement-field="label_pengumuman">{{ $announcement['label_pengumuman'] }}</div>
+        <h2 id="spjAnnouncementTitle" data-announcement-field="judul_utama">{{ $announcement['judul_utama'] }}</h2>
+        <p class="spj-announcement-sub" data-announcement-field="keterangan_instansi">{{ str_replace('{tahun}', date('Y'), $announcement['keterangan_instansi']) }}</p>
     </header>
 
     <div class="spj-announcement-body">
-        <p id="spjAnnouncementSummary" class="spj-announcement-intro">
-            Yth. Pengguna <strong>KawalSPJ</strong>, berikut ringkasan pembaruan layanan untuk meningkatkan kualitas pengawasan dan pengelolaan SPJ:
+        <p id="spjAnnouncementSummary" class="spj-announcement-intro" data-announcement-field="pengantar">
+            {!! preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', e($announcement['pengantar'])) !!}
         </p>
 
         <ul class="spj-update-grid">
             <li class="spj-update-card">
                 <span class="spj-update-num">01</span>
-                <strong>Penambahan Fitur Baru</strong>
-                <span>Modul Rekomendasi Penagihan OPD, telaah berjenjang &amp; kewenangan diskresi Inspektur, register surat terbit, serta cetak PDF ber-QR verifikasi.</span>
+                <strong data-announcement-field="judul_kartu_1">{{ $announcement['judul_kartu_1'] }}</strong>
+                <span data-announcement-field="isi_kartu_1">{{ $announcement['isi_kartu_1'] }}</span>
             </li>
             <li class="spj-update-card">
                 <span class="spj-update-num">02</span>
-                <strong>Benchmarking &amp; Performa</strong>
-                <span>Optimalisasi pemrosesan data SP2D dan kalkulasi capaian kumulatif per triwulan agar lebih cepat, akurat, dan stabil.</span>
+                <strong data-announcement-field="judul_kartu_2">{{ $announcement['judul_kartu_2'] }}</strong>
+                <span data-announcement-field="isi_kartu_2">{{ $announcement['isi_kartu_2'] }}</span>
             </li>
             <li class="spj-update-card">
                 <span class="spj-update-num">03</span>
-                <strong>Desain Antarmuka</strong>
-                <span>Tampilan baru yang lebih cerah, terstruktur, dan nyaman diakses di desktop maupun perangkat mobile.</span>
+                <strong data-announcement-field="judul_kartu_3">{{ $announcement['judul_kartu_3'] }}</strong>
+                <span data-announcement-field="isi_kartu_3">{{ $announcement['isi_kartu_3'] }}</span>
             </li>
         </ul>
 
-        <p class="spj-announcement-note">
-            Apabila terdapat kendala akses atau pertanyaan terkait pembaruan ini, silakan hubungi Administrator Aplikasi.
+        <p class="spj-announcement-note" data-announcement-field="catatan">
+            {{ $announcement['catatan'] }}
         </p>
     </div>
 
     <footer class="spj-announcement-footer">
-        <button type="button" class="spj-announcement-dismiss" data-close-announcement>Mengerti &amp; Lanjutkan</button>
-        <span class="spj-announcement-sign">Administrator KawalSPJ &middot; Inspektorat Kab. Puncak Jaya</span>
+        <button type="button" class="spj-announcement-dismiss" data-close-announcement data-announcement-field="teks_tombol">{{ $announcement['teks_tombol'] }}</button>
+        <span class="spj-announcement-sign" data-announcement-field="penanda_pengirim">{{ $announcement['penanda_pengirim'] }}</span>
     </footer>
 </dialog>
 
@@ -433,6 +434,25 @@
         dialog.querySelectorAll('[data-close-announcement]').forEach(button => {
             button.addEventListener('click', () => dialog.close());
         });
+        @isset($previewContent)
+        document.getElementById('preview-announcement').addEventListener('click', () => {
+            const form = document.getElementById('announcement-editor');
+            dialog.querySelectorAll('[data-announcement-field]').forEach(node => {
+                const key = node.dataset.announcementField;
+                const value = form.elements.namedItem(key).value.trim();
+                node.textContent = key === 'keterangan_instansi' ? value.replaceAll('{tahun}', "{{ date('Y') }}") : value;
+                if (key === 'pengantar') {
+                    node.replaceChildren();
+                    value.split(/\*\*(.+?)\*\*/gs).forEach((part, index) => {
+                        const child = index % 2 ? document.createElement('strong') : document.createTextNode('');
+                        child.textContent = part;
+                        node.append(child);
+                    });
+                }
+            });
+            openAnnouncement();
+        });
+        @else
         dialog.addEventListener('close', () => document.getElementById('email')?.focus());
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', openAnnouncement, { once: true });
@@ -442,5 +462,6 @@
         window.addEventListener('pageshow', event => {
             if (event.persisted) openAnnouncement();
         });
+        @endisset
     })();
 </script>

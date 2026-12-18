@@ -181,7 +181,7 @@
     </style>
 
     @php
-        $rpLengkapLive = $live->anggaran_lengkap + $live->anggaran_belum_dibelanjakan;
+        $rpLengkapLive = $live->anggaran_lengkap;
         $rpTidakLengkapLive = $live->anggaran_tidak_lengkap;
         $rpTidakAdaBuktiLive = $live->anggaran_belum_ada_bukti;
     @endphp
@@ -355,10 +355,10 @@
                     <div>
                         <div class="flex items-center justify-between text-xs mb-1.5">
                             <span class="font-semibold text-slate-700">
-                                Akun Memiliki Bukti / Tuntas: <strong>{{ $recommendation->akun_dengan_bukti }} / {{ $recommendation->total_akun }} akun</strong>
+                                Akun Lengkap: <strong>{{ $recommendation->akun_lengkap }} / {{ $recommendation->total_akun }} akun</strong>
                             </span>
-                            <span class="font-bold {{ $recommendation->persentase_capaian > $recThreshold ? 'text-emerald-700' : 'text-rose-700' }}">
-                                {{ number_format($recommendation->persentase_capaian, 1) }}% (Syarat: &gt; {{ $recThresholdLabel }}%)
+                            <span class="font-bold {{ !$recommendation->isDiscretion() ? 'text-emerald-700' : 'text-rose-700' }}">
+                                {{ number_format($recommendation->persentase_capaian, 1) }}% (Syarat: &ge; {{ $recThresholdLabel }}%)
                             </span>
                         </div>
                         <div class="relative w-full h-3.5 bg-slate-100 rounded-full overflow-hidden">
@@ -393,7 +393,7 @@
                                         <td class="text-center font-semibold text-amber-700">{{ $tw->akun_tidak_lengkap }}</td>
                                         <td class="text-center" style="color: #68788a;">{{ $tw->akun_belum_dinilai }}</td>
                                         <td class="text-center font-semibold text-rose-700">{{ $tw->akun_belum_ada_bukti }}</td>
-                                        <td class="text-center font-bold {{ $tw->persentase > $recThreshold ? 'text-emerald-700' : 'text-amber-700' }}">
+                                        <td class="text-center font-bold {{ $tw->is_eligible ? 'text-emerald-700' : 'text-amber-700' }}">
                                             {{ number_format($tw->persentase, 1) }}%
                                         </td>
                                     </tr>
@@ -457,6 +457,9 @@
             @if ($canReview && $recommendation->status === 'pending')
                 <div class="simbebas-card overflow-hidden"
                     x-data="{ decision: '{{ old('decision', 'approved') }}' }">
+                    @error('decision')
+                        <div class="alert-error" role="alert">{{ $message }}</div>
+                    @enderror
                     <div class="px-6 py-4 text-white" style="background: #1e3a5f; border-bottom: 3px solid #a1bdb2;">
                         <h3 class="text-base font-semibold text-white tracking-[-0.4px]">Keputusan Telaah Inspektur Daerah</h3>
                         <p class="text-xs mt-0.5" style="color: #c3cfdd;">
