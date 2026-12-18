@@ -79,9 +79,24 @@ class BillingRecommendation extends Model
             : self::MIN_ELIGIBILITY_PERCENT;
     }
 
+    public static function evaluateCompletion(array $stats, float $minimum): array
+    {
+        // Rekap umum juga memasukkan akun belum dibelanjakan ke akun_lengkap.
+        $complete = $stats['akun_lengkap'] - $stats['akun_belum_dibelanjakan'];
+        $total = $stats['total_akun'];
+        $stats['akun_lengkap'] = $complete;
+        $stats['persentase'] = $total > 0 ? round(100 * $complete / $total, 1) : 0.0;
+        // Bandingkan dalam persepuluh persen sebelum pembulatan tampilan.
+        $stats['is_eligible'] = $stats['total_sp2d'] > 0 && $total > 0
+            && 1000 * $complete >= $total * (int) round($minimum * 10);
+
+        return $stats;
+    }
+
     public function isDiscretion(): bool
     {
-        return (float) $this->persentase_capaian <= $this->effectiveMinEligibilityPercent();
+        return $this->catatan_irban === 'Diterbitkan langsung atas kewenangan diskresi Inspektur Daerah.'
+            || (float) $this->persentase_capaian < $this->effectiveMinEligibilityPercent();
     }
 
     public function opd(): BelongsTo

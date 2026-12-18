@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Aklap\AklapDisplayController;
 use App\Http\Controllers\AuditTrail\AuditTrailController;
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\BillingRecommendation\BillingRecommendationController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Opd\OpdController;
@@ -23,6 +24,11 @@ Route::get('/dashboard', [DashboardController::class, 'index'])->middleware(['au
 Route::post('/dashboard/excluded-opds', [DashboardController::class, 'updateExcludedOpds'])->middleware(['auth', 'verified'])->name('dashboard.excluded-opds');
 
 Route::middleware('auth')->group(function () {
+    Route::middleware('role:admin')->group(function () {
+        Route::get('/pengumuman', [AnnouncementController::class, 'edit'])->name('pengumuman.edit');
+        Route::put('/pengumuman', [AnnouncementController::class, 'update'])->name('pengumuman.update');
+    });
+
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');

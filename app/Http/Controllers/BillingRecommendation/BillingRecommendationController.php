@@ -8,6 +8,7 @@ use App\Models\AuditorOpdAssignment;
 use App\Models\BillingRecommendation;
 use App\Models\Opd;
 use App\Services\ActivityLogger;
+use App\Services\PdfFooter;
 use App\Services\SpjProgressService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
@@ -123,7 +124,7 @@ class BillingRecommendationController extends Controller
             return $rec->isDiscretion();
         })->values();
 
-        // Daftar seluruh OPD dalam wilayah kerja beserta status kelayakan (> 80% kumulatif)
+        // Daftar seluruh OPD dalam wilayah kerja beserta status kelayakan (>= 80% kumulatif)
         $canPropose = $user->can('propose_billing_recommendation');
         $canReview = $user->can('review_billing_recommendation');
         $opdCandidates = collect();
@@ -162,13 +163,9 @@ class BillingRecommendationController extends Controller
 
             foreach ($opds as $opd) {
                 $s = $statsByOpd[$opd->id] ?? $progressService->emptyOpdStats();
-                $persentase = $s['total_akun'] > 0
-                    ? round(($s['akun_dengan_bukti'] / $s['total_akun']) * 100, 1)
-                    : 0.0;
-
-                $isEligible = $s['total_sp2d'] > 0
-                    && $s['total_akun'] > 0
-                    && $persentase > $minEligibilityPercent;
+                $s = BillingRecommendation::evaluateCompletion($s, $minEligibilityPercent);
+                $persentase = $s['persentase'];
+                $isEligible = $s['is_eligible'];
 
                 if ($isEligible) {
                     $eligibleCount++;
@@ -211,7 +208,7 @@ class BillingRecommendationController extends Controller
         $nextApprovedSeq = $this->nextApprovedSequence($tahun);
         $suggestedNomorSurat = $this->formatNomorSurat($nextApprovedSeq, $targetTriwulan, $tahun);
 
-        // OPD yang masuk kategori belum bisa dapat rekomendasi (<= 80% dan belum terbit via diskresi)
+        // OPD yang masuk kategori belum bisa dapat rekomendasi (< 80% dan belum terbit via diskresi)
         $ineligibleOpds = $opdCandidates->filter(function ($row) {
             return !$row->is_eligible && !($row->existing && $row->existing->status === BillingRecommendation::STATUS_APPROVED);
         })->values();
@@ -279,7 +276,7 @@ class BillingRecommendationController extends Controller
             return back()->with('error', "Pengajuan rekomendasi untuk {$opd->nama_opd} pada periode {$periodeText} sudah ada dan sedang menunggu telaah Inspektur.");
         }
 
-        // Validasi ulang capaian kumulatif di sisi server (> 80%)
+        // Validasi ulang capaian kumulatif di sisi server (>= 80%)
         $statsByOpd = $progressService->aggregateByOpd(
             [$opdId],
             (string) $tahun,
@@ -290,17 +287,15 @@ class BillingRecommendationController extends Controller
         );
         $s = $statsByOpd[$opdId] ?? $progressService->emptyOpdStats();
 
-        $persentase = $s['total_akun'] > 0
-            ? round(($s['akun_dengan_bukti'] / $s['total_akun']) * 100, 1)
-            : 0.0;
-
         $minEligibilityPercent = BillingRecommendation::currentMinEligibilityPercent();
+        $s = BillingRecommendation::evaluateCompletion($s, $minEligibilityPercent);
+        $persentase = $s['persentase'];
         $minEligibilityLabel = BillingRecommendation::formatThreshold($minEligibilityPercent);
 
-        if ($s['total_sp2d'] === 0 || $s['total_akun'] === 0 || $persentase <= $minEligibilityPercent) {
+        if (!$s['is_eligible']) {
             return back()->with(
                 'error',
-                "OPD {$opd->nama_opd} belum memenuhi syarat rekomendasi tagihan (capaian kumulatif saat ini {$persentase}%, syarat harus di atas {$minEligibilityLabel}%)."
+                "OPD {$opd->nama_opd} belum memenuhi syarat rekomendasi tagihan (capaian kumulatif saat ini {$persentase}%, syarat akun lengkap minimal {$minEligibilityLabel}%)."
             );
         }
 
@@ -353,9 +348,7 @@ class BillingRecommendationController extends Controller
             $maxTriwulan
         );
         $live = $liveByOpd[$recommendation->opd_id] ?? $progressService->emptyOpdStats();
-        $live['persentase'] = $live['total_akun'] > 0
-            ? round(($live['akun_dengan_bukti'] / $live['total_akun']) * 100, 1)
-            : 0.0;
+        $live = BillingRecommendation::evaluateCompletion($live, $recommendation->effectiveMinEligibilityPercent());
 
         // Rincian per triwulan (TW 1 .. maxTriwulan) untuk bahan telaah Inspektur
         $perTriwulan = [];
@@ -368,9 +361,7 @@ class BillingRecommendationController extends Controller
             );
             $ts = $twStats[$recommendation->opd_id] ?? $progressService->emptyOpdStats();
             $ts['triwulan'] = $tw;
-            $ts['persentase'] = $ts['total_akun'] > 0
-                ? round(($ts['akun_dengan_bukti'] / $ts['total_akun']) * 100, 1)
-                : 0.0;
+            $ts = BillingRecommendation::evaluateCompletion($ts, $recommendation->effectiveMinEligibilityPercent());
             $perTriwulan[] = (object) $ts;
         }
 
@@ -433,6 +424,26 @@ class BillingRecommendationController extends Controller
 
             $nomorSurat = null;
             if ($validated['decision'] === BillingRecommendation::STATUS_APPROVED) {
+                $progress = app(SpjProgressService::class);
+                $stats = $progress->aggregateByOpd([$locked->opd_id], (string) $locked->tahun, null, null, false, $locked->evaluatedMaxTriwulan());
+                $minimum = $locked->effectiveMinEligibilityPercent();
+                $current = BillingRecommendation::evaluateCompletion($stats[$locked->opd_id] ?? $progress->emptyOpdStats(), $minimum);
+                if (!$current['is_eligible']) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'decision' => "Hanya {$current['akun_lengkap']} dari {$current['total_akun']} akun berstatus Lengkap. Syarat penerbitan minimal {$minimum}%.",
+                    ]);
+                }
+                $locked->fill([
+                    'total_sp2d' => $current['total_sp2d'],
+                    'total_anggaran' => $current['total_anggaran'],
+                    'total_akun' => $current['total_akun'],
+                    'akun_dengan_bukti' => $current['akun_dengan_bukti'],
+                    'akun_lengkap' => $current['akun_lengkap'],
+                    'akun_perlu_perbaikan' => $current['akun_tidak_lengkap'],
+                    'akun_belum_dinilai' => $current['akun_belum_dinilai'],
+                    'akun_tidak_ada_bukti' => $current['akun_belum_ada_bukti'],
+                    'persentase_capaian' => $current['persentase'],
+                ]);
                 $inputNomor = trim((string) ($validated['nomor_surat'] ?? ''));
                 if ($inputNomor !== '') {
                     $nomorSurat = $inputNomor;
@@ -473,7 +484,7 @@ class BillingRecommendationController extends Controller
 
     /**
      * Kewenangan diskresi Inspektur / Admin untuk langsung menerbitkan rekomendasi tagihan
-     * bagi OPD yang capaian kumulatifnya belum mencapai > 80% (atau tanpa menunggu pengajuan Irban).
+     * bagi OPD yang capaian kumulatifnya belum mencapai >= 80% (atau tanpa menunggu pengajuan Irban).
      */
     public function directApprove(Request $request, SpjProgressService $progressService)
     {
@@ -516,17 +527,15 @@ class BillingRecommendationController extends Controller
             $maxTriwulan
         );
         $s = $statsByOpd[$opdId] ?? $progressService->emptyOpdStats();
-        $persentase = $s['total_akun'] > 0
-            ? round(($s['akun_dengan_bukti'] / $s['total_akun']) * 100, 1)
-            : 0.0;
-
         $minEligibilityPercent = BillingRecommendation::currentMinEligibilityPercent();
+        $s = BillingRecommendation::evaluateCompletion($s, $minEligibilityPercent);
+        $persentase = $s['persentase'];
         $minEligibilityLabel = BillingRecommendation::formatThreshold($minEligibilityPercent);
 
-        if ($s['total_sp2d'] > 0 && $s['total_akun'] > 0 && $persentase > $minEligibilityPercent) {
+        if ($s['is_eligible']) {
             return back()->with(
                 'error',
-                "OPD {$opd->nama_opd} sudah memenuhi syarat capaian ({$persentase}% > {$minEligibilityLabel}%), sehingga tidak termasuk kategori diskresi — silakan melalui pengajuan normal oleh Irban."
+                "OPD {$opd->nama_opd} sudah memenuhi syarat capaian ({$persentase}% >= {$minEligibilityLabel}%), sehingga tidak termasuk kategori diskresi — silakan melalui pengajuan normal oleh Irban."
             );
         }
 
@@ -703,6 +712,7 @@ class BillingRecommendationController extends Controller
             'logo' => $logo,
         ])->setPaper('a4', 'portrait');
 
+        PdfFooter::addPageNumbers($pdf, 22);
         $pdfBytes = $signer->signPdfIfPossible($pdf->output(), [
             'name' => $inspekturName,
             'reason' => "Pengesahan Surat Rekomendasi Penagihan {$recommendation->nomor_surat}",

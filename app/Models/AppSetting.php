@@ -9,6 +9,18 @@ use Illuminate\Support\Facades\Schema;
 class AppSetting extends Model
 {
     public const SETTING_KEY_EXCLUDED_OPDS = 'dashboard_excluded_opd_ids';
+    public const LOGIN_ANNOUNCEMENT = 'login_announcement';
+
+    public static function loginAnnouncement(): array
+    {
+        $saved = json_decode((string) static::getValue(self::LOGIN_ANNOUNCEMENT), true);
+        $content = [];
+        foreach (config('announcement') as $key => [, $default]) {
+            $content[$key] = $saved[$key] ?? $default;
+        }
+
+        return $content;
+    }
 
     public static function excludedOpdIds(): array
     {
