@@ -67,10 +67,14 @@ class RolePermissionSeeder extends Seeder
         // Permission for audit trail (admin only)
         Permission::firstOrCreate(['name' => 'view_audit_trail']);
 
+        Permission::firstOrCreate(['name' => 'propose_billing_recommendation', 'guard_name' => 'web']);
+        Permission::firstOrCreate(['name' => 'review_billing_recommendation', 'guard_name' => 'web']);
+
         // Assign permissions to roles
         // Admin (Inspektorat) - full access
         $admin = Role::findByName('admin');
         $admin->syncPermissions([
+            'propose_billing_recommendation', 'review_billing_recommendation',
             'manage_opd', 'view_opd',
             'manage_sp2d', 'view_sp2d', 'import_sp2d',
             'manage_spj', 'view_spj', 'upload_spj', 'review_spj',
@@ -86,6 +90,7 @@ class RolePermissionSeeder extends Seeder
         // Irban - dapat mereviu & mengunggah SPJ untuk wilayah kerja yang ditugaskan
         $irban = Role::findByName('irban');
         $irban->syncPermissions([
+            'propose_billing_recommendation',
             'view_opd', 'view_sp2d',
             'view_spj', 'upload_spj', 'review_spj',
             'view_schedule', 'view_review_guide',
@@ -96,6 +101,7 @@ class RolePermissionSeeder extends Seeder
         // Irban induknya (tanpa hak mereviu maupun akses menu lain).
         $operatorIrban = Role::findByName('operator_irban');
         $operatorIrban->syncPermissions([
+            'propose_billing_recommendation',
             'upload_spj',
         ]);
 
@@ -106,6 +112,7 @@ class RolePermissionSeeder extends Seeder
         // Inspektur - dapat mereviu & melihat laporan seluruh wilayah
         $inspektur = Role::findByName('inspektur');
         $inspektur->syncPermissions([
+            'review_billing_recommendation',
             'view_opd', 'view_sp2d',
             'view_spj', 'review_spj',
             'view_schedule', 'view_review_guide',

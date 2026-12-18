@@ -15,12 +15,20 @@ return new class extends Migration
      */
     public function up(): void
     {
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::statement("ALTER TABLE spj_findings MODIFY status_bukti ENUM('lengkap', 'tidak_lengkap', 'belum_dibelanjakan', 'belum_ada_bukti') NULL");
     }
 
     public function down(): void
     {
         DB::table('spj_findings')->where('status_bukti', 'belum_ada_bukti')->update(['status_bukti' => null]);
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::statement("ALTER TABLE spj_findings MODIFY status_bukti ENUM('lengkap', 'tidak_lengkap', 'belum_dibelanjakan') NULL");
     }
 };

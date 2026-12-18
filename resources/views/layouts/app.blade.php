@@ -325,6 +325,15 @@
                     </a>
                     @endcan
 
+                    @role('admin')
+                    <a href="{{ route('backup.index') }}" class="nav-link {{ request()->routeIs('backup.*') ? 'nav-active' : '' }}">
+                        <svg class="nav-icon shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
+                        </svg>
+                        <span>Backup Aplikasi</span>
+                    </a>
+                    @endrole
+
                     @can('view_audit_trail')
                     <a href="{{ route('audit-trail.index') }}"
                         class="nav-link {{ request()->routeIs('audit-trail.*') ? 'nav-active' : '' }}">

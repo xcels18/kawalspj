@@ -145,3 +145,9 @@ Route::middleware('auth')->group(function () {
 });
 
 require __DIR__.'/auth.php';
+
+Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::get('/backup', [\App\Http\Controllers\BackupController::class, 'index'])->name('backup.index');
+    Route::post('/backup/harddisk', [\App\Http\Controllers\BackupController::class, 'disk'])->middleware('throttle:10,1')->name('backup.disk');
+    Route::post('/backup', [\App\Http\Controllers\BackupController::class, 'store'])->middleware('throttle:5,10')->name('backup.store');
+});

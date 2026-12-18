@@ -1,0 +1,34 @@
+PEMULIHAN KAWALSPJ DARI HARDDISK
+
+Lindungi seluruh folder KawalSPJ-Backup. Jangan mengubah atau menghapus
+objects maupun points. Gunakan hanya harddisk tepercaya. Paket menyimpan
+data dan kunci verifikasi surat tanpa kata sandi tambahan. Aktifkan enkripsi
+volume dan buat salinan kedua di tempat aman.
+
+1. Di komputer pengganti, siapkan Python 3.9+ dengan SQLite dan PHP CLI 8.4
+   dengan PDO SQLite, Zip, OpenSSL, mbstring, GD, BCMath, XML, curl dan intl.
+   Siapkan ruang kosong untuk aplikasi, database dan dokumen.
+2. Dari terminal di folder KawalSPJ-Backup jalankan
+   python3 pulihkan_disk.py
+   Perintah ini menampilkan 30 titik terbaru dalam WIT. Pada Windows gunakan
+   py -3 sebagai pengganti python3. ID diawali tahunbulantanggal-jammenitdetik.
+3. Pulihkan titik terbaru ke nama folder yang belum ada pada komputer baru.
+   Contoh macOS atau Linux
+   python3 pulihkan_disk.py --tujuan ~/KawalSPJ
+   Contoh Windows
+   py -3 pulihkan_disk.py --tujuan C:\KawalSPJ
+   Tambahkan --titik ID untuk memilih titik yang lebih lama. Jangan ekstrak
+   objects satu per satu. Bila ada berkas rusak, coba titik sebelumnya.
+4. Masuk ke folder hasil dengan cd ~/KawalSPJ atau cd C:\KawalSPJ.
+   Jalankan php artisan storage:link jika diperlukan, lalu
+   php artisan serve --host=127.0.0.1 --port=8877
+   Buka http://127.0.0.1:8877. Masuk dengan akun pada waktu backup.
+   Periksa data, catatan dan bukti. Jangan jalankan db:seed, migrate:fresh
+   atau key:generate. Sebelum dipakai bersama, atur domain, HTTPS, APP_URL,
+   sertifikat tanda tangan, kredensial layanan dan penjadwal server baru.
+   Gunakan media lain untuk backup baru agar cadangan lama tetap utuh.
+
+Untuk bukti yang sempat diubah/dihapus di antara dua backup, jalankan
+python3 pulihkan_disk.py --titik ID
+Lalu gunakan --titik ID --versi ID_BERKAS --tujuan /lokasi/berkas-baru.pdf
+untuk mengambil satu versi lama. File tujuan tidak boleh sudah ada.

@@ -1,0 +1,40 @@
+KawalSPJ | Pemulihan di PC baru
+
+Gunakan hanya paket dari admin tepercaya. ZIP tidak dienkripsi dan memuat
+data serta kunci verifikasi surat. Simpan di media terenkripsi di luar server.
+Jangan bagikan atau unggah ke folder publik. Simpan beberapa versi bertanggal.
+Sertifikat penandatanganan dan kredensial layanan eksternal harus diamankan
+terpisah dan dikonfigurasi kembali oleh pengelola server.
+
+1. Siapkan PHP CLI 8.4 dengan OpenSSL, Zip, PDO SQLite atau PDO MySQL,
+   mbstring, fileinfo, intl, GD, XML, DOM, curl dan BCMath. Gunakan folder
+   privat di luar web root, misalnya C:\Pulih. Sisakan ruang untuk arsip
+   sementara dan hasil ekstraksi. PHP dan server MySQL tidak disertakan.
+2. Ekstrak ZIP luar. Dari terminal di folder itu jalankan
+   php pulihkan.php
+   Pemeriksaan keutuhan berjalan otomatis. Biarkan KawalSPJ.zip tetap utuh.
+   Skrip membuat folder baru KawalSPJ. Jika gagal, jangan gunakan hasil
+   parsial. Coba lagi di folder kosong. Lindungi hasil yang sudah terbuka.
+3. Jalankan cd KawalSPJ
+   SQLite sudah siap jika pemeriksaan berhasil. Untuk MySQL/MariaDB,
+   buat database baru kosong di server lokal yang kompatibel. Gunakan
+   akun khusus yang hanya punya akses ke database baru. Edit DB_* di .env.
+   Dari klien mysql atau mariadb yang terhubung ke database baru jalankan
+   SOURCE database/restore.sql
+   DELETE FROM sessions;
+   DELETE FROM password_reset_tokens;
+   DELETE FROM cache;
+   DELETE FROM cache_locks;
+   Amankan atau pindahkan restore.sql ke luar aplikasi setelah impor.
+4. Periksa .env, terutama koneksi eksternal, sertifikat, dan alamat server.
+   Jangan ganti APP_KEY. Jangan jalankan migrate:fresh atau db:seed.
+   Gunakan php artisan storage:link jika penyimpanan publik memerlukannya.
+   Untuk pengujian lokal jalankan
+   php artisan serve --host=127.0.0.1 --port=8877
+   Buka http://127.0.0.1:8877 dan masuk dengan akun pada tanggal backup.
+   Cek jumlah OPD, SP2D, SPJ, buka beberapa bukti dan bandingkan nilai.
+   Jika tautan QR memakai alamat lama, atur kembali domain dan APP_URL.
+5. Sebelum digunakan bersama, siapkan HTTPS, arahkan web root ke public,
+   tinjau izin folder, konfigurasi antrean dan email. Uji layanan eksternal.
+   Jangan membuka folder induk melalui web.
+   Paket hanya mencakup data lokal aplikasi, bukan layanan atau file eksternal.

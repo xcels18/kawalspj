@@ -15,9 +15,15 @@
 
                     <div class="mb-4">
                         <label for="kode_rekening" class="form-label">Kode Rekening</label>
-                        <input type="text" name="kode_rekening" id="kode_rekening" value="{{ old('kode_rekening') }}"
+                        <input type="text" name="kode_rekening" id="kode_rekening" list="akun-sp2d" value="{{ old('kode_rekening') }}"
                             class="form-input"
                             placeholder="Contoh: 5.1.02.01.01.0001" required>
+                        <datalist id="akun-sp2d">
+                            @foreach($accounts as $account)
+                                <option value="{{ $account->kode_belanja }}">{{ $account->uraian }}</option>
+                            @endforeach
+                        </datalist>
+                        <p class="text-xs text-slate-500 mt-1">Pilih akun SP2D yang belum dipetakan atau ketik kode lengkap. Panduan muncul pada akun dengan kode yang sama.</p>
                         @error('kode_rekening')
                         <span class="text-red-600 text-sm">{{ $message }}</span>
                         @enderror
@@ -35,11 +41,9 @@
 
                     <div class="mb-4">
                         <label for="required_documents" class="form-label">Dokumen Wajib</label>
-                        <input type="text" name="required_documents" id="required_documents" value="{{ old('required_documents') }}"
-                            class="form-input"
-                            placeholder="Kwitansi, Surat Pesanan, Fotodokumentasi, Bukti Setoran Pajak"
-                            required>
-                        <p class="text-xs text-slate-500 mt-1">Pisahkan dengan koma (,)</p>
+                        <textarea name="required_documents" id="required_documents" rows="5" class="form-input"
+                            placeholder="Kwitansi&#10;Surat Pesanan&#10;Bukti Setoran Pajak" required>{{ old('required_documents', implode("\n", $reviewGuide->required_documents ?? [])) }}</textarea>
+                        <p class="text-xs text-slate-500 mt-1">Tulis satu jenis bukti per baris atau pisahkan dengan koma.</p>
                         @error('required_documents')
                         <span class="text-red-600 text-sm">{{ $message }}</span>
                         @enderror
@@ -53,7 +57,8 @@
 
                     <div class="mb-6">
                         <label class="flex items-center">
-                            <input type="checkbox" name="is_active" value="1" checked
+                            <input type="hidden" name="is_active" value="0">
+                            <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $reviewGuide->is_active ?? true))
                                 class="rounded border-slate-300 text-brand-700 focus:ring-brand-500">
                             <span class="ml-2 text-sm text-slate-700">Aktif</span>
                         </label>

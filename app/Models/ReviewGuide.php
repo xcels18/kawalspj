@@ -18,23 +18,24 @@ class ReviewGuide extends Model
 
     public function getRequiredDocumentsAttribute($value): array
     {
-        if (is_array($value)) {
-            return $value;
+        // Data lama dapat berupa JSON berlapis atau daftar dipisahkan koma.
+        for ($level = 0; $level < 2 && is_string($value); $level++) {
+            $decoded = json_decode($value, true);
+            if (! is_array($decoded) && ! is_string($decoded)) {
+                break;
+            }
+            $value = $decoded;
         }
 
-        $decoded = json_decode($value, true);
+        return self::documents($value ?? '');
+    }
 
-        if (is_array($decoded)) {
-            return $decoded;
-        }
+    public static function documents(array|string $value): array
+    {
+        $items = is_array($value) ? $value : preg_split('/[,\r\n]+/', $value);
 
-        $decoded2 = json_decode($decoded, true);
-
-        if (is_array($decoded2)) {
-            return $decoded2;
-        }
-
-        return array_map('trim', explode(',', $value));
+        return collect($items)->filter(fn ($item) => is_string($item))->map(fn ($item) => trim($item))
+            ->reject(fn ($item) => $item === '')->uniqueStrict()->values()->all();
     }
 
     public function creator(): BelongsTo

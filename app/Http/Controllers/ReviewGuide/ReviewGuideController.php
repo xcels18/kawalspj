@@ -5,6 +5,7 @@ namespace App\Http\Controllers\ReviewGuide;
 use App\Http\Controllers\Controller;
 use App\Imports\ReviewGuideImport;
 use App\Models\ReviewGuide;
+use App\Models\Sp2dBudgetCode;
 use App\Services\ActivityLogger;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
@@ -19,7 +20,24 @@ class ReviewGuideController extends Controller
 
     public function create()
     {
-        return view('review-guides.create');
+        $accounts = Sp2dBudgetCode::query()
+            ->whereNotIn('kode_belanja', ReviewGuide::select('kode_rekening'))
+            ->selectRaw('kode_belanja, MIN(uraian) AS uraian')
+            ->groupBy('kode_belanja')->orderBy('kode_belanja')->get();
+
+        return view('review-guides.create', compact('accounts'));
+    }
+
+    private function documentList(string $input): string
+    {
+        $documents = ReviewGuide::documents($input);
+        if (!$documents) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'required_documents' => 'Isi minimal satu jenis bukti.',
+            ]);
+        }
+
+        return json_encode($documents, JSON_THROW_ON_ERROR);
     }
 
     public function store(Request $request)
@@ -32,8 +50,7 @@ class ReviewGuideController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $validated['required_documents'] = array_filter(array_map('trim', explode(',', $validated['required_documents'])));
-        $validated['required_documents'] = json_encode($validated['required_documents']);
+        $validated['required_documents'] = $this->documentList($validated['required_documents']);
         $validated['created_by'] = auth()->id();
 
         $reviewGuide = ReviewGuide::create($validated);
@@ -57,8 +74,7 @@ class ReviewGuideController extends Controller
             'is_active' => 'boolean',
         ]);
 
-        $validated['required_documents'] = array_filter(array_map('trim', explode(',', $validated['required_documents'])));
-        $validated['required_documents'] = json_encode($validated['required_documents']);
+        $validated['required_documents'] = $this->documentList($validated['required_documents']);
 
         $reviewGuide->update($validated);
         ActivityLogger::log('update', 'review_guide', "Memperbarui panduan reviu: {$reviewGuide->kode_rekening}", $reviewGuide);

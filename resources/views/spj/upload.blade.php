@@ -1297,6 +1297,17 @@
         #reviewModal table th:nth-child(4) { width: 260px; }
         #reviewModal table th:nth-child(5) { width: 260px; }
         #reviewModal table td { overflow-wrap: anywhere; }
+        #reviewModal .guide-trigger { display:inline-flex; align-items:center; gap:6px; margin-top:6px; padding:7px 9px; min-height:36px; background:#eff6ff; color:#174f99; font-size:12px; font-weight:700; border-radius:6px; }
+        #reviewModal .guide-trigger:is(:hover,[aria-expanded="true"]) { background:#dcecff; color:#123f7e; }
+        #reviewModal .guide-trigger:focus-visible { outline:3px solid #326ac3; outline-offset:2px; }
+        @media (pointer:coarse) { #reviewModal .guide-trigger { min-height:44px; } }
+        .spj-guide-tip { position:fixed; z-index:100; width:min(310px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; overscroll-behavior:contain; padding:15px 17px; border:1px solid #c7d8ec; border-radius:10px; box-shadow:0 8px 28px #102b502b; background:white; color:#263e59; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+        .spj-guide-tip > strong { display:block; color:#163c6b; font-size:14px; }
+        .spj-guide-tip ul { list-style:disc; padding-left:18px; margin-top:7px; }
+        .spj-guide-tip li::marker { color:#2366b7; }
+        .spj-guide-tip li + li { margin-top:4px; }
+        .spj-guide-tip p { white-space:pre-line; margin-top:10px; border-top:1px solid #d4e3f4; padding-top:9px; }
+        #reviewModal .guide-empty { font-size:12px; margin-top:8px; color:#64748b; }
         #reviewModal .status-picker {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1817,6 +1828,89 @@
         }
     }
 
+    const reviewGuides = {{ Illuminate\Support\Js::from($reviewGuides ?? null) }};
+
+    function reviewGuideHtml(code, readonly) {
+        if (readonly || !reviewGuides) return '';
+        const key = String(code.kode_belanja || '').trim();
+        const guide = Object.prototype.hasOwnProperty.call(reviewGuides, key) ? reviewGuides[key] : null;
+        if (!guide) return '<p class="guide-empty">Belum ada panduan aktif.</p>';
+        const docs = guide.required_documents;
+        const items = docs.map(doc => '<li>' + escapeHtml(doc) + '</li>').join('');
+        return `<button type="button" class="guide-trigger" aria-expanded="false" aria-describedby="guide-tip-${code.id}">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v2"/></svg>
+                Panduan reviu${docs.length ? ' · ' + docs.length + ' jenis bukti' : ''}
+            </button>
+            <div id="guide-tip-${code.id}" class="spj-guide-tip" role="tooltip" hidden>
+                <strong>${escapeHtml(guide.nama_belanja)}</strong>
+                ${items ? '<ul>' + items + '</ul>' : '<p>Daftar bukti belum diisi.</p>'}
+                ${guide.notes ? '<p><strong>Catatan panduan</strong><br>' + escapeHtml(guide.notes) + '</p>' : ''}
+            </div>`;
+    }
+
+    let activeGuide = null;
+    let guideTimer;
+
+    function closeGuide() {
+        clearTimeout(guideTimer);
+        if (!activeGuide) return;
+        const { button, tip } = activeGuide;
+        button.setAttribute('aria-expanded', 'false');
+        tip.hidden = true;
+        button.after(tip);
+        activeGuide = null;
+    }
+
+    function bindGuide(row) {
+        const button = row.querySelector('.guide-trigger');
+        if (!button) return;
+        const tip = button.nextElementSibling;
+        function show() {
+            clearTimeout(guideTimer);
+            if (activeGuide?.button === button) return;
+            closeGuide();
+            activeGuide = { button, tip, pinned:false };
+            // Di luar tabel agar panduan tidak terpotong oleh area gulir modal.
+            document.body.append(tip);
+            tip.hidden = false;
+            button.setAttribute('aria-expanded', 'true');
+            const box = button.getBoundingClientRect();
+            const right = box.right + 8;
+            const beside = right + tip.offsetWidth <= innerWidth - 12;
+            const below = innerHeight - box.bottom - 20;
+            const above = box.top - 20;
+            tip.style.maxHeight = (beside ? innerHeight - 24 : Math.max(above, below)) + 'px';
+            const left = beside ? right : Math.min(box.left, innerWidth - tip.offsetWidth - 12);
+            const top = beside ? box.top : below >= above ? box.bottom + 8 : box.top - tip.offsetHeight - 8;
+            tip.style.left = Math.max(12, left) + 'px';
+            tip.style.top = Math.max(12, Math.min(top, innerHeight - tip.offsetHeight - 12)) + 'px';
+        }
+        function leave() {
+            if (activeGuide?.button === button && !activeGuide.pinned && !button.matches(':focus-visible')) {
+                guideTimer = setTimeout(closeGuide, 220);
+            }
+        }
+        button.onpointerenter = event => { if (event.pointerType !== 'touch') show(); };
+        button.onpointerleave = leave;
+        tip.onpointerenter = () => clearTimeout(guideTimer);
+        tip.onpointerleave = leave;
+        button.onfocus = () => { if (button.matches(':focus-visible')) show(); };
+        button.onblur = () => { if (activeGuide?.button === button && !tip.matches(':hover')) closeGuide(); };
+        button.onclick = () => {
+            if (activeGuide?.button === button && activeGuide.pinned) return closeGuide();
+            show();
+            activeGuide.pinned = true;
+        };
+    }
+
+    document.addEventListener('pointerdown', event => {
+        if (activeGuide && !activeGuide.button.contains(event.target) && !activeGuide.tip.contains(event.target)) closeGuide();
+    });
+    document.addEventListener('scroll', event => {
+        if (activeGuide && event.target !== activeGuide.tip) closeGuide();
+    }, true);
+    window.addEventListener('resize', closeGuide);
+
     let currentReviewSpj = null;
 
     function showReviewForm(spj, readonly) {
@@ -1893,6 +1987,7 @@
             bindStatusPicker(statusGabunganWrapperEl);
         }
 
+        closeGuide();
         const container = document.getElementById('reviewBudgetCodesContainer');
         container.innerHTML = '';
 
@@ -1917,10 +2012,10 @@
             const catatanCell = showGabunganCell
                 ? `<td class="px-4 py-3 align-top text-xs text-slate-400 italic">Digabung di atas</td>`
                 : `<td class="px-4 py-3 align-top">
-                    <textarea id="${catatanInputId}" name="catatan_reviu[${code.id}]" class="hidden" ${readonly ? 'readonly' : ''}>${code.catatan || ''}</textarea>
+                    <textarea id="${catatanInputId}" name="catatan_reviu[${code.id}]" class="hidden" ${readonly ? 'readonly' : ''}>${escapeHtml(code.catatan || '')}</textarea>
                     <div class="catatan-cell-wrap">
-                        <p id="${catatanPreviewId}" onclick="${openEditorCall}" title="${hasNote ? escapeHtml(catatanText) : 'Klik untuk menulis catatan'}" class="catatan-cell-preview ${hasNote ? '' : 'is-empty'}">${hasNote ? escapeHtml(catatanText) : 'Belum ada catatan'}</p>
-                        <button type="button" onclick="${openEditorCall}" class="catatan-cell-btn">
+                        <p id="${catatanPreviewId}" onclick="${escapeHtml(openEditorCall)}" title="${hasNote ? escapeHtml(catatanText) : 'Klik untuk menulis catatan'}" class="catatan-cell-preview ${hasNote ? '' : 'is-empty'}">${hasNote ? escapeHtml(catatanText) : 'Belum ada catatan'}</p>
+                        <button type="button" onclick="${escapeHtml(openEditorCall)}" class="catatan-cell-btn">
                             <svg class="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                             ${readonly ? 'Lihat' : (hasNote ? 'Edit' : 'Tulis')}
                         </button>
@@ -1928,8 +2023,9 @@
                 </td>`;
             row.innerHTML = `
                 <td class="px-4 py-3 align-top">
-                    <p class="font-semibold text-slate-900 font-mono text-xs">${code.kode_belanja}</p>
-                    <p class="text-xs text-slate-500 mt-0.5">${code.uraian}</p>
+                    <p class="font-semibold text-slate-900 font-mono text-xs">${escapeHtml(code.kode_belanja)}</p>
+                    <p class="text-xs text-slate-500 mt-0.5">${escapeHtml(code.uraian || '')}</p>
+                    ${reviewGuideHtml(code, readonly)}
                 </td>
                 <td class="px-4 py-3 align-top text-right font-medium text-slate-900 whitespace-nowrap">
                     Rp ${Number(code.jumlah).toLocaleString('id-ID')}
@@ -1940,6 +2036,7 @@
             `;
             container.appendChild(row);
             bindStatusPicker(row);
+            bindGuide(row);
         });
 
         if (!readonly) {
@@ -2057,6 +2154,7 @@
 
     document.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') {
+            if (activeGuide) return closeGuide();
             const catatanModal = document.getElementById('catatanEditorModal');
             if (catatanModal && !catatanModal.classList.contains('hidden')) {
                 e.stopPropagation();
@@ -2119,6 +2217,7 @@
     }
 
     function hideReviewForm() {
+        closeGuide();
         if (reviewUploading) return;
         if (reviewDocumentsChanged) location.reload();
         document.getElementById('reviewModal').classList.add('hidden');

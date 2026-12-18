@@ -13,6 +13,7 @@
                 <form action="{{ route('review-guides.update', $reviewGuide) }}" method="POST">
                     @csrf
                     @method('PUT')
+                    @if($errors->any())<p role="alert" class="text-red-700 mb-4">{{ $errors->first() }}</p>@endif
 
                     <div class="mb-4">
                         <label for="kode_rekening" class="form-label">Kode Rekening</label>
@@ -28,10 +29,9 @@
 
                     <div class="mb-4">
                         <label for="required_documents" class="form-label">Dokumen Wajib</label>
-                        <input type="text" name="required_documents" id="required_documents"
-                            value="{{ old('required_documents', implode(', ', $reviewGuide->required_documents ?? [])) }}"
-                            class="form-input" required>
-                        <p class="text-xs text-slate-500 mt-1">Pisahkan dengan koma (,)</p>
+                        <textarea name="required_documents" id="required_documents" rows="5" class="form-input"
+                            placeholder="Kwitansi&#10;Surat Pesanan&#10;Bukti Setoran Pajak" required>{{ old('required_documents', implode("\n", $reviewGuide->required_documents ?? [])) }}</textarea>
+                        <p class="text-xs text-slate-500 mt-1">Tulis satu jenis bukti per baris atau pisahkan dengan koma.</p>
                     </div>
 
                     <div class="mb-6">
@@ -41,7 +41,8 @@
 
                     <div class="mb-6">
                         <label class="flex items-center">
-                            <input type="checkbox" name="is_active" value="1" {{ $reviewGuide->is_active ? 'checked' : '' }}
+                            <input type="hidden" name="is_active" value="0">
+                            <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $reviewGuide->is_active ?? true))
                                 class="rounded border-slate-300 text-brand-700 focus:ring-brand-500">
                             <span class="ml-2 text-sm text-slate-700">Aktif</span>
                         </label>

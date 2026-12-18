@@ -374,10 +374,13 @@ class DashboardController extends Controller
         ];
 
         // Tren pencairan SP2D per bulan (Total & per OPD untuk dropdown diagram garis)
+        $monthSql = DB::getDriverName() === 'sqlite'
+            ? "CAST(strftime('%m', sp2d.tanggal) AS INTEGER)"
+            : 'MONTH(sp2d.tanggal)';
         $monthlyQuery = DB::table('sp2d')
             ->whereNotNull('tanggal')
-            ->selectRaw('opd_id, MONTH(tanggal) as bulan, COALESCE(SUM(jumlah_total), 0) as total, COUNT(*) as jumlah_sp2d')
-            ->groupBy('opd_id', DB::raw('MONTH(tanggal)'));
+            ->selectRaw('opd_id, ' . $monthSql . ' as bulan, COALESCE(SUM(jumlah_total), 0) as total, COUNT(*) as jumlah_sp2d')
+            ->groupBy('opd_id', DB::raw($monthSql));
         if ($opdScope !== null) {
             $monthlyQuery->whereIn('opd_id', $opdScope ?: [0]);
         }
@@ -426,8 +429,8 @@ class DashboardController extends Controller
         $akunMonthQuery = DB::table('sp2d_budget_codes as bc')
             ->join('sp2d', 'sp2d.id', '=', 'bc.sp2d_id')
             ->whereNotNull('sp2d.tanggal')
-            ->selectRaw('MONTH(sp2d.tanggal) as bulan, bc.kode_belanja, MAX(bc.uraian) as uraian, COALESCE(SUM(bc.jumlah), 0) as total_nilai, COUNT(*) as frekuensi, COUNT(DISTINCT sp2d.opd_id) as jumlah_opd')
-            ->groupBy(DB::raw('MONTH(sp2d.tanggal)'), 'bc.kode_belanja');
+            ->selectRaw($monthSql . ' as bulan, bc.kode_belanja, MAX(bc.uraian) as uraian, COALESCE(SUM(bc.jumlah), 0) as total_nilai, COUNT(*) as frekuensi, COUNT(DISTINCT sp2d.opd_id) as jumlah_opd')
+            ->groupBy(DB::raw($monthSql), 'bc.kode_belanja');
         if ($opdScope !== null) {
             $akunMonthQuery->whereIn('sp2d.opd_id', $opdScope ?: [0]);
         }

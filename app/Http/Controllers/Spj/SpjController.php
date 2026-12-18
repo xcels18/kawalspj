@@ -6,10 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Models\AuditorOpdAssignment;
 use App\Models\Opd;
 use App\Models\Schedule;
+use App\Models\ReviewGuide;
 use App\Models\Sp2d;
 use App\Models\Sp2dBudgetCode;
 use App\Models\Spj;
 use App\Models\SpjDocument;
+use App\Services\ExternalBackup;
 use App\Models\SpjFinding;
 use App\Models\User;
 use App\Services\ActivityLogger;
@@ -286,8 +288,19 @@ class SpjController extends Controller
                 ->values();
         }
 
+        $reviewGuides = null;
+        if ($user->can('review_spj') && $user->can('view_review_guide')) {
+            $codes = $sp2ds->flatMap(fn ($sp2d) => $sp2d->budgetCodes->pluck('kode_belanja'))
+                ->map(fn ($code) => trim((string) $code))->filter()->uniqueStrict();
+            $reviewGuides = ReviewGuide::where('is_active', true)
+                ->whereIn('kode_rekening', $codes)
+                ->get(['kode_rekening', 'nama_belanja', 'required_documents', 'notes'])
+                ->keyBy('kode_rekening');
+        }
+
         return view('spj.upload', [
             'mode' => 'sp2d_list',
+            'reviewGuides' => $reviewGuides,
             'sp2ds' => $sp2ds,
             'sp2dsPaginator' => $sp2dsPaginator,
             'perPage' => $perPage,
@@ -651,8 +664,12 @@ class SpjController extends Controller
             ]);
         }
 
-        Storage::disk($disk)->put($document->file_path, $outputBinary);
-        $document->update(['size' => strlen($outputBinary)]);
+        ExternalBackup::changing($fullPath, $document->file_name, function () use ($disk, $document, $outputBinary) {
+            if (!Storage::disk($disk)->put($document->file_path, $outputBinary)) {
+                throw new \RuntimeException('PDF tidak dapat disimpan.');
+            }
+            $document->update(['size' => strlen($outputBinary)]);
+        });
 
         ActivityLogger::log(
             'update',
@@ -722,7 +739,11 @@ class SpjController extends Controller
 
         $disk = Storage::disk('local')->exists($document->file_path) ? 'local' : 'public';
         if (Storage::disk($disk)->exists($document->file_path)) {
-            Storage::disk($disk)->delete($document->file_path);
+            ExternalBackup::changing(Storage::disk($disk)->path($document->file_path), $document->file_name, function () use ($disk, $document) {
+                if (!Storage::disk($disk)->delete($document->file_path)) {
+                    throw new \RuntimeException('Dokumen tidak dapat dihapus.');
+                }
+            });
         }
 
         $fileName = $document->file_name;
